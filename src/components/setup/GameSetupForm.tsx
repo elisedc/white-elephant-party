@@ -590,7 +590,7 @@ export const GameSetupForm: React.FC<GameSetupFormProps> = ({
                   className="rounded border-stone-300 text-purple-600 focus:ring-stone-400 w-4 h-4 mt-0.5 shrink-0"
                 />
                 <span className="font-medium leading-snug">
-                  終極對決模式 (Final Showdown)：所有回合結束後，持有「從未被搶過」禮物的玩家可由最後行動者起依序搶奪禮物（僅本回合搶奪上限改為 4 次）
+                  終極對決模式 (Final Showdown)：所有回合結束後，從最後一棒持有「從未被搶過」禮物的玩家起逆序搶奪禮物（僅本回合搶奪上限改為 4 次）
                 </span>
               </label>
 

@@ -30,7 +30,7 @@ export function recordParticipantTurn(
 
 /**
  * Returns participants currently holding a gift that has never been stolen (stealCount === 0),
- * ordered starting from the person who took a turn last.
+ * ordered from the last turn order (highest order number) down to the first.
  */
 export function getShowdownEligibleParticipants(
   participants: Participant[],
@@ -43,11 +43,7 @@ export function getShowdownEligibleParticipants(
     return Boolean(heldGift && heldGift.stealCount === 0)
   })
 
-  return [...eligible].sort((a, b) => {
-    const seqDiff = (b.lastActionSeq || 0) - (a.lastActionSeq || 0)
-    if (seqDiff !== 0) return seqDiff
-    return (b.order || 0) - (a.order || 0)
-  })
+  return [...eligible].sort((a, b) => (b.order || 0) - (a.order || 0))
 }
 
 function findNextShowdownParticipantId(
@@ -177,7 +173,7 @@ export function enterFinalShowdownOrFinish(
     type: 'FINAL_SHOWDOWN',
     actorId: firstPlayer.id,
     actorName: firstPlayer.name,
-    message: `進入【終極對決回合】！本回合搶奪上限提升為 ${showdownLimit} 次，共有 ${eligible.length} 位持有「從未被搶過」禮物的玩家可依序搶奪（由最後行動的【${firstPlayer.name}】先發動）！`,
+    message: `進入【終極對決回合】！本回合搶奪上限提升為 ${showdownLimit} 次，共有 ${eligible.length} 位持有「從未被搶過」禮物的玩家可依序搶奪（由第 ${firstPlayer.order} 棒【${firstPlayer.name}】先發動）！`,
   }
 
   return {

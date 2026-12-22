@@ -151,7 +151,7 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onOpenChange }) =>
                 <Swords className="w-4 h-4 text-purple-700" /> 終極對決模式 (Final Showdown)
               </h4>
               <p className="text-purple-800 text-xs mt-1">
-                所有回合結束後（預設開啟），凡是手上拿著「從未被搶過」禮物的玩家，都可以從最後一位行動的玩家開始依序選擇搶奪其他禮物！在終極對決回合中，每份禮物的搶奪上限會暫時從 3 次提升至 4 次（僅限此回合）。
+                所有回合結束後（預設開啟），凡是手上拿著「從未被搶過」禮物的玩家，都可以從最後一棒沒被搶過的玩家開始逆序選擇搶奪其他禮物！在終極對決回合中，每份禮物的搶奪上限會暫時從 3 次提升至 4 次（僅限此回合）。
               </p>
             </div>
           </div>

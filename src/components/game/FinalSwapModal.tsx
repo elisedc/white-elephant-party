@@ -21,6 +21,8 @@ interface FinalSwapModalProps {
   participants: Participant[]
   lastStolenGiftId?: string
   allowImmediateStealBack?: boolean
+  allowFinalShowdown?: boolean
+  maxSteals?: number
   onExecuteAction: (targetGiftId: string | null) => void
 }
 
@@ -34,6 +36,8 @@ export const FinalSwapModal: React.FC<FinalSwapModalProps> = ({
   participants,
   lastStolenGiftId,
   allowImmediateStealBack = false,
+  allowFinalShowdown = true,
+  maxSteals = 3,
   onExecuteAction,
 }) => {
   const [selectedGiftId, setSelectedGiftId] = useState<string | null>(null)
@@ -44,6 +48,22 @@ export const FinalSwapModal: React.FC<FinalSwapModalProps> = ({
   }, [activeParticipant?.id, open])
 
   const isPlayer1 = activeParticipant.order === 1 && !displacedGift
+
+  // Determine whether choosing "不搶禮物" will proceed to Final Showdown instead of ending the game
+  const showdownLimit = Math.max(4, maxSteals)
+  const simulatedGifts = displacedGift
+    ? gifts.map((g) => (g.id === displacedGift.id ? { ...g, currentOwnerId: activeParticipant.id } : g))
+    : gifts
+  const hasFinalShowdownNext =
+    allowFinalShowdown &&
+    simulatedGifts.some(
+      (g) =>
+        g.stealCount === 0 &&
+        g.currentOwnerId !== '' &&
+        simulatedGifts.some(
+          (other) => other.currentOwnerId !== g.currentOwnerId && other.stealCount < showdownLimit
+        )
+    )
 
   // Eligible gifts that can be stolen:
   // - Not owned by active participant
@@ -148,7 +168,11 @@ export const FinalSwapModal: React.FC<FinalSwapModalProps> = ({
               </h5>
               <p className="text-xs text-stone-600 mt-0.5">
                 {isPlayer1
-                  ? `保留自己目前手中的【${activeGift?.title || '禮物'}】，結束交換禮物`
+                  ? hasFinalShowdownNext
+                    ? `保留自己目前手中的【${activeGift?.title || '禮物'}】，進入終極對決回合`
+                    : `保留自己目前手中的【${activeGift?.title || '禮物'}】，結束交換禮物`
+                  : hasFinalShowdownNext
+                  ? `收下待認領的【${displacedGift?.title || '禮物'}】，進入終極對決回合`
                   : `收下待認領的【${displacedGift?.title || '禮物'}】，不再搶奪其他人並結束遊戲`}
               </p>
             </div>
@@ -222,7 +246,11 @@ export const FinalSwapModal: React.FC<FinalSwapModalProps> = ({
             >
               <Sparkles className="w-4 h-4 mr-2" />
               {isPlayer1
-                ? '不搶禮物（保留目前禮物並結束遊戲）'
+                ? hasFinalShowdownNext
+                  ? '不搶禮物（保留目前禮物，進入終極對決）'
+                  : '不搶禮物（保留目前禮物並結束遊戲）'
+                : hasFinalShowdownNext
+                ? `不搶禮物（收下【${displacedGift?.title || '禮物'}】，進入終極對決）`
                 : `不搶禮物（收下【${displacedGift?.title || '禮物'}】結束遊戲）`}
             </Button>
           )}

@@ -685,6 +685,8 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
           participants={game.participants}
           lastStolenGiftId={game.turnState.lastStolenGiftId}
           allowImmediateStealBack={game.settings.allowImmediateStealBack}
+          allowFinalShowdown={game.settings.allowFinalShowdown !== false}
+          maxSteals={game.settings.maxSteals}
           onExecuteAction={executeFinalSwap}
         />
       )}
