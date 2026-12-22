@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useMemo } from 'react'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { ActionLog } from '@/types/game'
 import { groupConsecutiveLogs } from '@/lib/logUtils'
-import { Gift, Flame, Snowflake, Crown, Shuffle, PartyPopper, Sparkles, MessageSquare, Smile, UserPlus } from 'lucide-react'
+import { Gift, Flame, Snowflake, Crown, Shuffle, PartyPopper, Sparkles, MessageSquare, Smile, UserPlus, Swords } from 'lucide-react'
 
 interface LiveStreamFeedProps {
   logs: ActionLog[]
@@ -30,6 +30,8 @@ export const LiveStreamFeed: React.FC<LiveStreamFeedProps> = ({ logs }) => {
         return <Snowflake className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
       case 'FINAL_SWAP':
         return <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+      case 'FINAL_SHOWDOWN':
+        return <Swords className="w-3.5 h-3.5 text-purple-600 shrink-0" />
       case 'DRAW_ORDER':
         return <Shuffle className="w-3.5 h-3.5 text-purple-600 shrink-0" />
       case 'PLAYER_JOINED':
@@ -84,6 +86,7 @@ export const LiveStreamFeed: React.FC<LiveStreamFeedProps> = ({ logs }) => {
             const isSteal = log.type === 'STEAL_GIFT'
             const isFreeze = log.type === 'FREEZE_GIFT'
             const isOpen = log.type === 'OPEN_GIFT'
+            const isShowdown = log.type === 'FINAL_SHOWDOWN'
             const isChat = log.type === 'CHAT_MESSAGE'
             const isEmoji = log.type === 'EMOJI_REACTION'
             const displayEmojis = log.emojis || (log.emoji ? [log.emoji] : [])
@@ -96,6 +99,8 @@ export const LiveStreamFeed: React.FC<LiveStreamFeedProps> = ({ logs }) => {
                     ? 'border-sky-200 bg-sky-50/70 text-sky-950'
                     : isEmoji
                     ? 'border-amber-200 bg-amber-50/60 text-amber-950'
+                    : isShowdown
+                    ? 'border-purple-200 bg-purple-50/70 text-purple-950'
                     : isFreeze
                     ? 'border-cyan-200 bg-cyan-50/70 text-cyan-950'
                     : isSteal

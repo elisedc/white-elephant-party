@@ -11,6 +11,7 @@ import { LiveStreamFeed } from '@/components/game/LiveStreamFeed'
 import { OpenGiftModal } from '@/components/game/OpenGiftModal'
 import { StealGiftModal } from '@/components/game/StealGiftModal'
 import { FinalSwapModal } from '@/components/game/FinalSwapModal'
+import { FinalShowdownModal } from '@/components/game/FinalShowdownModal'
 import { ParticipantsModal } from '@/components/game/ParticipantsModal'
 import { OpenedGiftsModal } from '@/components/game/OpenedGiftsModal'
 import { NextPlayerAnnounceModal } from '@/components/game/NextPlayerAnnounceModal'
@@ -21,7 +22,8 @@ import { LandingJoinScreen } from '@/components/home/LandingJoinScreen'
 import { RoomRealtimeBridge } from '@/services/realtime/channel'
 import { FloatingReactionsOverlay, useFloatingReactions } from '@/components/common/FloatingReactionsOverlay'
 import { Button } from '@/components/ui/button'
-import { Sparkles, Crown, Gift, Users, ArrowRightLeft, Flame, AlertCircle } from 'lucide-react'
+import { Sparkles, Crown, Gift, Users, Flame, AlertCircle, Swords, RotateCcw } from 'lucide-react'
+import { getEffectiveMaxSteals } from '@/lib/showdownLogic'
 import {
   Dialog,
   DialogContent,
@@ -64,7 +66,12 @@ function PlayerApp({
     // 1. Listen for state sync from host via bridge
     const unsubscribe = bridge.subscribe((msg) => {
       if (msg.type === 'SYNC_STATE' && msg.payload?.gameState) {
-        setGameState(msg.payload.gameState)
+        if (msg.payload.gameState.isClosed) {
+          setIsRoomClosed(true)
+          setRoomClosedMessage('主辦人已離開或結束遊戲')
+        } else {
+          setGameState(msg.payload.gameState)
+        }
       } else if (msg.type === 'ROOM_CLOSED') {
         setIsRoomClosed(true)
         setRoomClosedMessage(msg.payload?.message || '主辦人已結束此局遊戲')
@@ -75,8 +82,13 @@ function PlayerApp({
     fetch(`/api/room-state?room=${encodeURIComponent(roomId)}`)
       .then((res) => res.json())
       .then((data) => {
-        if (!isCancelled && data?.gameState) {
-          setGameState(data.gameState)
+        if (!isCancelled) {
+          if (data?.gameState?.isClosed) {
+            setIsRoomClosed(true)
+            setRoomClosedMessage('主辦人已離開或結束遊戲')
+          } else if (data?.gameState) {
+            setGameState(data.gameState)
+          }
         }
       })
       .catch(() => {})
@@ -91,8 +103,13 @@ function PlayerApp({
       fetch(`/api/room-state?room=${encodeURIComponent(roomId)}`)
         .then((res) => res.json())
         .then((data) => {
-          if (!isCancelled && data?.gameState) {
-            setGameState(data.gameState)
+          if (!isCancelled) {
+            if (data?.gameState?.isClosed) {
+              setIsRoomClosed(true)
+              setRoomClosedMessage('主辦人已離開或結束遊戲')
+            } else if (data?.gameState) {
+              setGameState(data.gameState)
+            }
           }
         })
         .catch(() => {})
@@ -104,7 +121,7 @@ function PlayerApp({
       clearInterval(interval)
       bridge.destroy()
     }
-  }, [bridge, roomId, isRoomClosed])
+  }, [bridge, roomId])
 
   return (
     <PlayerMobileView
@@ -142,6 +159,7 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
     openGift,
     stealGift,
     executeFinalSwap,
+    executeFinalShowdown,
     undoLastAction,
     exportGameJson,
     addLiveLog,
@@ -154,6 +172,7 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
   const [openGiftModalOpen, setOpenGiftModalOpen] = useState(false)
   const [stealGiftModalOpen, setStealGiftModalOpen] = useState(false)
   const [finalSwapModalOpen, setFinalSwapModalOpen] = useState(false)
+  const [finalShowdownModalOpen, setFinalShowdownModalOpen] = useState(false)
 
   // Modals for secondary info
   const [participantsModalOpen, setParticipantsModalOpen] = useState(false)
@@ -175,20 +194,45 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
   const gameRef = useRef(game)
   gameRef.current = game
 
-  const handleResetFresh = useCallback(() => {
-    if (bridge) {
+  const handleResetFresh = useCallback(async () => {
+    if (bridge && gameRef.current) {
+      const closedGame = { ...gameRef.current, isClosed: true }
       bridge.send('ROOM_CLOSED', { message: '主辦人已結束此局遊戲' })
+      bridge.send('SYNC_STATE', { gameState: closedGame })
     }
+    // Allow packets to flush across WS/BroadcastChannel before room code resets
+    await new Promise((r) => setTimeout(r, 200))
     startNewGame()
   }, [bridge, startNewGame])
 
-  const handleEndGameToLanding = useCallback(() => {
-    if (bridge) {
+  const handleEndGameToLanding = useCallback(async () => {
+    if (bridge && gameRef.current) {
+      const closedGame = { ...gameRef.current, isClosed: true }
       bridge.send('ROOM_CLOSED', { message: '主辦人已結束此局遊戲' })
+      bridge.send('SYNC_STATE', { gameState: closedGame })
     }
+    // Allow packets to flush before unmounting HostApp
+    await new Promise((r) => setTimeout(r, 200))
     startNewGame()
     onBackToLanding?.()
   }, [bridge, startNewGame, onBackToLanding])
+
+  // Handle host leaving by closing tab, refreshing, or browser back
+  useEffect(() => {
+    const handleUnload = () => {
+      if (bridge && gameRef.current) {
+        const closedGame = { ...gameRef.current, isClosed: true }
+        bridge.send('ROOM_CLOSED', { message: '主辦人已離開遊戲' })
+        bridge.send('SYNC_STATE', { gameState: closedGame })
+      }
+    }
+    window.addEventListener('beforeunload', handleUnload)
+    window.addEventListener('pagehide', handleUnload)
+    return () => {
+      window.removeEventListener('beforeunload', handleUnload)
+      window.removeEventListener('pagehide', handleUnload)
+    }
+  }, [bridge])
 
   // Sync state broadcast whenever game updates
   useEffect(() => {
@@ -262,12 +306,14 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
     }
   }, [game?.phase, game?.turnState?.currentOrderNumber, game?.turnState?.isStealReaction, announcedTurn])
 
-  // Automatically open final swap modal when in FINAL_SWAP and active participant updates
+  // Automatically open final swap / showdown modal when active participant updates
   useEffect(() => {
     if (game?.phase === 'FINAL_SWAP') {
       setFinalSwapModalOpen(true)
+    } else if (game?.phase === 'FINAL_SHOWDOWN') {
+      setFinalShowdownModalOpen(true)
     }
-  }, [game?.phase, game?.turnState?.activeParticipantId])
+  }, [game?.phase, game?.turnState?.activeParticipantId, game?.turnState?.displacedGiftId])
 
   if (isLoading || !game) {
     return (
@@ -293,6 +339,8 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
   const displacedGift = game.turnState.displacedGiftId
     ? game.gifts.find((g) => g.id === game.turnState.displacedGiftId)
     : undefined
+  const showdownLimit = getEffectiveMaxSteals(game.settings, game.phase)
+  const hasHistory = (game.historyStack || []).length > 0
 
   // Can the active participant steal?
   const eligibleGiftsToSteal = game.gifts.filter(
@@ -472,6 +520,107 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
           </div>
         )}
 
+        {/* Phase 3.5: FINAL_SHOWDOWN */}
+        {game.phase === 'FINAL_SHOWDOWN' && activeSwapParticipant && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch flex-1 min-h-0">
+            <div className="lg:col-span-2 space-y-6">
+              <div className={`p-8 rounded-3xl border shadow-xs text-center space-y-4 ${
+                !displacedGift
+                  ? 'border-purple-300 bg-purple-50/80'
+                  : 'border-rose-300 bg-rose-50/80'
+              }`}>
+                <span className={`text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 px-3 py-1 rounded-full border ${
+                  !displacedGift
+                    ? 'bg-purple-100 border-purple-200 text-purple-800'
+                    : 'bg-rose-100 border-rose-200 text-rose-800'
+                }`}>
+                  {!displacedGift ? (
+                    <Swords className="w-3.5 h-3.5 text-purple-700" />
+                  ) : (
+                    <Flame className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
+                  )}
+                  {!displacedGift
+                    ? `終極對決回合 (Final Showdown) • 上限 ${showdownLimit} 次`
+                    : `終極對決反擊 (Steal Reaction) • 上限 ${showdownLimit} 次`}
+                </span>
+
+                <h2 className="text-3xl font-extrabold text-stone-900 tracking-tight">
+                  {!displacedGift
+                    ? `輪到【${activeSwapParticipant.name}】發動終極搶禮！`
+                    : `【${activeSwapParticipant.name}】的禮物被搶走了！`}
+                </h2>
+
+                <p className="text-sm text-stone-600 max-w-md mx-auto">
+                  {!displacedGift
+                    ? `你手中的【${activeSwapGift?.title || '禮物'}】從未被搶過！本回合搶奪上限提升為 ${showdownLimit} 次，可搶其他禮物或選擇保留！`
+                    : `可以選擇搶其他未滿 ${showdownLimit} 次的禮物，或選擇不搶並收下待認領禮物【${displacedGift?.title || '禮物'}】！`}
+                </p>
+
+                <div className="pt-2">
+                  <Button
+                    size="lg"
+                    variant="default"
+                    onClick={() => setFinalShowdownModalOpen(true)}
+                    className={`font-bold text-base h-12 px-8 text-white shadow-xs ${
+                      !displacedGift
+                        ? 'bg-purple-600 hover:bg-purple-700'
+                        : 'bg-rose-600 hover:bg-rose-700'
+                    }`}
+                  >
+                    {!displacedGift ? (
+                      <Swords className="w-4 h-4 mr-2" />
+                    ) : (
+                      <Flame className="w-4 h-4 mr-2 fill-white" />
+                    )}
+                    進行終極對決決定
+                  </Button>
+                </div>
+              </div>
+
+              {/* Quick buttons */}
+              <div className="flex flex-wrap items-center justify-center gap-3 text-xs">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setParticipantsModalOpen(true)}
+                  className="border-stone-200 bg-white text-stone-700 shadow-2xs"
+                >
+                  <Users className="w-3.5 h-3.5 mr-1 text-stone-500" />
+                  全體名單 ({game.participants.length})
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setOpenedGiftsModalOpen(true)}
+                  className="border-stone-200 bg-white text-stone-700 shadow-2xs"
+                >
+                  <Gift className="w-3.5 h-3.5 mr-1 text-rose-500" />
+                  已開禮物 ({game.gifts.length})
+                </Button>
+
+                {hasHistory && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={undoLastAction}
+                    className="text-xs h-8 px-3 text-stone-500 hover:text-stone-800"
+                    title="復原上一步"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                    復原上一步
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Right: Live Stream Feed */}
+            <div className="lg:col-span-1 h-full min-h-0 flex flex-col">
+              <LiveStreamFeed logs={game.logs} />
+            </div>
+          </div>
+        )}
+
         {/* Phase 4: FINISHED */}
         {game.phase === 'FINISHED' && (
           <GameSummary
@@ -540,6 +689,23 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
         />
       )}
 
+      {/* Final Showdown Modal */}
+      {activeSwapParticipant && (
+        <FinalShowdownModal
+          open={finalShowdownModalOpen}
+          onOpenChange={setFinalShowdownModalOpen}
+          activeParticipant={activeSwapParticipant}
+          activeGift={activeSwapGift}
+          displacedGift={displacedGift}
+          gifts={game.gifts}
+          participants={game.participants}
+          lastStolenGiftId={game.turnState.lastStolenGiftId}
+          allowImmediateStealBack={game.settings.allowImmediateStealBack}
+          showdownLimit={showdownLimit}
+          onExecuteAction={executeFinalShowdown}
+        />
+      )}
+
       {/* Full Participants Roster Modal (1 Column, On-demand) */}
       <ParticipantsModal
         open={participantsModalOpen}
@@ -548,6 +714,7 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
         gifts={game.gifts}
         activeParticipantId={game.turnState.activeParticipantId}
         settings={game.settings}
+        phase={game.phase}
       />
 
       {/* Opened Gifts List Modal (On-demand) */}
@@ -557,6 +724,7 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
         gifts={game.gifts}
         participants={game.participants}
         settings={game.settings}
+        phase={game.phase}
       />
 
       {/* Next Player Announcement Modal (Auto opens on next scheduled player, skipped for steal reactions) */}

@@ -8,6 +8,11 @@ import {
 } from '@/types/game'
 import { storage } from '@/services/storage'
 import { sounds } from '@/lib/sound'
+import {
+  applyFinalShowdownAction,
+  enterFinalShowdownOrFinish,
+  recordParticipantTurn,
+} from '@/lib/showdownLogic'
 import confetti from 'canvas-confetti'
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -15,6 +20,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   priceLimit: '約 $300 - $800 元',
   maxSteals: 3,
   allowPlayer1Swap: true,
+  allowFinalShowdown: true,
   allowImmediateStealBack: false,
 }
 
@@ -113,6 +119,7 @@ export function useWhiteElephant() {
         activeParticipantId: '',
         isStealReaction: false,
         turnStepCount: 0,
+        actionSeqCounter: 0,
       },
       unopenedGiftsCount: 0,
       historyStack: [],
@@ -142,6 +149,7 @@ export function useWhiteElephant() {
       order: 0,
       giftId: undefined,
       hasPlayed: false,
+      lastActionSeq: undefined,
     }))
     const updated: GameState = {
       ...game,
@@ -163,6 +171,7 @@ export function useWhiteElephant() {
         activeParticipantId: '',
         isStealReaction: false,
         turnStepCount: 0,
+        actionSeqCounter: 0,
       },
       historyStack: [],
     }
@@ -333,6 +342,7 @@ export function useWhiteElephant() {
       order: idx + 1,
       giftId: undefined,
       hasPlayed: false,
+      lastActionSeq: undefined,
     }))
 
     const firstPlayer = assigned.find((p) => p.order === 1)!
@@ -361,6 +371,7 @@ export function useWhiteElephant() {
         activeParticipantId: firstPlayer.id,
         isStealReaction: false,
         turnStepCount: 0,
+        actionSeqCounter: 0,
       },
       historyStack: pushHistorySnapshot(game),
     }
@@ -442,6 +453,7 @@ export function useWhiteElephant() {
           phase: 'FINAL_SWAP',
           logs: [log, ...currentState.logs],
           turnState: {
+            ...currentState.turnState,
             currentOrderNumber: 1,
             activeParticipantId: player1?.id || '',
             isStealReaction: false,
@@ -451,19 +463,7 @@ export function useWhiteElephant() {
           },
         }
       } else {
-        // Game finished directly
-        const log: ActionLog = {
-          id: `log_${Date.now()}`,
-          timestamp: Date.now(),
-          type: 'GAME_FINISH',
-          actorName: '主辦人',
-          message: `交換禮物結束！所有人皆已獲得專屬聖誕禮物！`,
-        }
-        return {
-          ...currentState,
-          phase: 'FINISHED',
-          logs: [log, ...currentState.logs],
-        }
+        return enterFinalShowdownOrFinish(currentState)
       }
     }
 
@@ -508,7 +508,12 @@ export function useWhiteElephant() {
       openedAtRound: game.turnState.currentOrderNumber,
     }
 
-    const updatedParticipants = game.participants.map((p) => {
+    const { participants: trackedParticipants, nextActionSeq } = recordParticipantTurn(
+      game.participants,
+      game.turnState,
+      activeParticipant.id
+    )
+    const updatedParticipants = trackedParticipants.map((p) => {
       if (p.id === activeParticipant.id) {
         return { ...p, giftId, hasPlayed: true }
       }
@@ -532,6 +537,10 @@ export function useWhiteElephant() {
       gifts: [...game.gifts, newGift],
       unopenedGiftsCount: Math.max(0, game.unopenedGiftsCount - 1),
       logs: [log, ...game.logs],
+      turnState: {
+        ...game.turnState,
+        actionSeqCounter: nextActionSeq,
+      },
       historyStack: pushHistorySnapshot(game),
     }
 
@@ -583,7 +592,12 @@ export function useWhiteElephant() {
     })
 
     // Update participants: active participant gets targetGift, victim loses it
-    const updatedParticipants = game.participants.map((p) => {
+    const { participants: trackedParticipants, nextActionSeq } = recordParticipantTurn(
+      game.participants,
+      game.turnState,
+      activeParticipant.id
+    )
+    const updatedParticipants = trackedParticipants.map((p) => {
       if (p.id === activeParticipant.id) {
         return { ...p, giftId: targetGiftId, hasPlayed: true }
       }
@@ -634,6 +648,7 @@ export function useWhiteElephant() {
         lastStolenGiftId: targetGiftId,
         lastVictimId: victim.id,
         turnStepCount: game.turnState.turnStepCount + 1,
+        actionSeqCounter: nextActionSeq,
       },
       historyStack: pushHistorySnapshot(game),
     }
@@ -662,13 +677,13 @@ export function useWhiteElephant() {
     const isPlayer1 = activeParticipant.order === 1
     const displacedGiftId = currentGame.turnState.displacedGiftId
 
-    // Helper to finalize consistency before ending the game
-    const finalizeGameState = (
+    // Helper to transition to Final Showdown (if enabled & eligible) or finish the game
+    const completeFinalSwapAndContinue = (
       gifts: Gift[],
       participants: Participant[],
-      logs: ActionLog[]
+      logs: ActionLog[],
+      actionSeqCounter: number
     ): GameState => {
-      // Sync participants and gifts bidirectionally
       const syncedParticipants = participants.map((p) => {
         const ownedGift = gifts.find((g) => g.currentOwnerId === p.id)
         return ownedGift ? { ...p, giftId: ownedGift.id } : p
@@ -678,23 +693,29 @@ export function useWhiteElephant() {
         return owner ? { ...g, currentOwnerId: owner.id } : g
       })
 
-      return {
+      const stateAfterSwap: GameState = {
         ...currentGame,
-        phase: 'FINISHED',
         gifts: syncedGifts,
         participants: syncedParticipants,
-        logs: [...logs, ...currentGame.logs],
         turnState: {
           ...currentGame.turnState,
-          displacedGiftId: undefined,
-          activeParticipantId: '',
+          actionSeqCounter,
         },
         historyStack: pushHistorySnapshot(currentGame),
       }
+
+      return enterFinalShowdownOrFinish(stateAfterSwap, logs)
     }
 
     // CASE 1: Active participant chooses NOT to steal ("不搶禮物")
     if (!targetGiftId) {
+      const { participants: trackedParticipants, nextActionSeq } = recordParticipantTurn(
+        nextParticipants,
+        currentGame.turnState,
+        activeParticipant.id
+      )
+      nextParticipants = trackedParticipants
+
       if (!displacedGiftId) {
         // Player 1 didn't steal; keeps their own gift
         const p1Gift = currentGame.gifts.find((g) => g.id === activeParticipant.giftId || g.currentOwnerId === activeParticipant.id)
@@ -732,24 +753,25 @@ export function useWhiteElephant() {
         })
       }
 
-      logsToAdd.unshift({
-        id: `log_${Date.now()}_finish`,
-        timestamp: Date.now() + 1,
-        type: 'GAME_FINISH',
-        actorName: '系統',
-        message: `交換禮物完美落幕！感謝所有人的熱情參與！Merry Christmas!`,
-      })
-
-      const finalState = finalizeGameState(nextGifts, nextParticipants, logsToAdd)
+      const finalState = completeFinalSwapAndContinue(
+        nextGifts,
+        nextParticipants,
+        logsToAdd,
+        nextActionSeq
+      )
       await saveState(finalState)
 
-      if (soundEnabled) sounds.playVictory()
-      confetti({
-        particleCount: 150,
-        spread: 90,
-        origin: { y: 0.5 },
-        colors: ['#e11d48', '#22c55e', '#fbbf24', '#38bdf8', '#ffffff'],
-      })
+      if (finalState.phase === 'FINISHED') {
+        if (soundEnabled) sounds.playVictory()
+        confetti({
+          particleCount: 150,
+          spread: 90,
+          origin: { y: 0.5 },
+          colors: ['#e11d48', '#22c55e', '#fbbf24', '#38bdf8', '#ffffff'],
+        })
+      } else {
+        if (soundEnabled) sounds.playJingle()
+      }
       return
     }
 
@@ -789,7 +811,12 @@ export function useWhiteElephant() {
     // Update participants:
     // activeParticipant -> targetGift
     // victim -> undefined (waiting to steal or claim displaced gift)
-    nextParticipants = nextParticipants.map((p) => {
+    const { participants: trackedParticipants, nextActionSeq } = recordParticipantTurn(
+      nextParticipants,
+      currentGame.turnState,
+      activeParticipant.id
+    )
+    nextParticipants = trackedParticipants.map((p) => {
       if (p.id === activeParticipant.id) {
         return { ...p, giftId: targetGift.id }
       }
@@ -865,6 +892,7 @@ export function useWhiteElephant() {
           lastVictimId: victim.id,
           isStealReaction: true,
           turnStepCount: currentGame.turnState.turnStepCount + 1,
+          actionSeqCounter: nextActionSeq,
         },
         historyStack: pushHistorySnapshot(currentGame),
       }
@@ -891,16 +919,51 @@ export function useWhiteElephant() {
       })
 
       logsToAdd.unshift({
-        id: `log_${Date.now()}_finish`,
+        id: `log_${Date.now()}_autoclaim`,
         timestamp: Date.now() + 2,
-        type: 'GAME_FINISH',
+        type: 'FINAL_SWAP',
         actorName: '系統',
-        message: `場上已無其他尚未冷凍的禮物可搶奪，【${victim.name}】收下【${displacedGiftObj?.title || '禮物'}】，交換禮物完美落幕！Merry Christmas!`,
+        message: `場上已無其他尚未冷凍的禮物可搶奪，【${victim.name}】收下【${displacedGiftObj?.title || '禮物'}】！`,
       })
 
-      const finalState = finalizeGameState(nextGifts, nextParticipants, logsToAdd)
+      const finalState = completeFinalSwapAndContinue(
+        nextGifts,
+        nextParticipants,
+        logsToAdd,
+        nextActionSeq
+      )
       await saveState(finalState)
 
+      if (finalState.phase === 'FINISHED') {
+        if (soundEnabled) sounds.playVictory()
+        confetti({
+          particleCount: 150,
+          spread: 90,
+          origin: { y: 0.5 },
+          colors: ['#e11d48', '#22c55e', '#fbbf24', '#38bdf8', '#ffffff'],
+        })
+      } else {
+        if (soundEnabled) sounds.playJingle()
+      }
+    }
+  }, [game, saveState, soundEnabled])
+
+  // Final Showdown action (for holders of never-stolen gifts, with steal limit 4)
+  const executeFinalShowdown = useCallback(async (targetGiftId: string | null) => {
+    const currentGame = stateRef.current || game
+    if (!currentGame || currentGame.phase !== 'FINAL_SHOWDOWN') return
+
+    const result = applyFinalShowdownAction(currentGame, targetGiftId)
+    if (!result) return
+
+    const nextState: GameState = {
+      ...result.nextState,
+      historyStack: pushHistorySnapshot(currentGame),
+    }
+
+    await saveState(nextState)
+
+    if (result.effect === 'victory') {
       if (soundEnabled) sounds.playVictory()
       confetti({
         particleCount: 150,
@@ -908,6 +971,12 @@ export function useWhiteElephant() {
         origin: { y: 0.5 },
         colors: ['#e11d48', '#22c55e', '#fbbf24', '#38bdf8', '#ffffff'],
       })
+    } else if (result.effect === 'freeze') {
+      if (soundEnabled) sounds.playFreeze()
+    } else if (result.effect === 'steal') {
+      if (soundEnabled) sounds.playSteal()
+    } else {
+      if (soundEnabled) sounds.playJingle()
     }
   }, [game, saveState, soundEnabled])
 
@@ -982,6 +1051,7 @@ export function useWhiteElephant() {
     openGift,
     stealGift,
     executeFinalSwap,
+    executeFinalShowdown,
     undoLastAction,
     exportGameJson,
     importGameJson,

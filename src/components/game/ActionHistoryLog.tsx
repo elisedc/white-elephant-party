@@ -10,6 +10,7 @@ import {
   Sparkles,
   Shuffle,
   PartyPopper,
+  Swords,
 } from 'lucide-react'
 
 interface ActionHistoryLogProps {
@@ -27,6 +28,8 @@ export const ActionHistoryLog: React.FC<ActionHistoryLogProps> = ({ logs }) => {
         return <Snowflake className="w-3.5 h-3.5 text-cyan-600" />
       case 'FINAL_SWAP':
         return <Crown className="w-3.5 h-3.5 text-amber-600" />
+      case 'FINAL_SHOWDOWN':
+        return <Swords className="w-3.5 h-3.5 text-purple-600" />
       case 'DRAW_ORDER':
         return <Shuffle className="w-3.5 h-3.5 text-purple-600" />
       case 'GAME_FINISH':

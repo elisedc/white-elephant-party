@@ -6,7 +6,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { Gift, Shuffle, Flame, Snowflake, Sparkles, AlertCircle, Crown } from 'lucide-react'
+import { Gift, Shuffle, Flame, Snowflake, Sparkles, AlertCircle, Crown, Swords } from 'lucide-react'
 
 interface RulesModalProps {
   open: boolean
@@ -137,6 +137,21 @@ export const RulesModal: React.FC<RulesModalProps> = ({ open, onOpenChange }) =>
               </h4>
               <p className="text-amber-800 text-xs mt-1">
                 當最後一位玩家完成行動後，因為一開始第 1 棒沒有掠奪權，所以系統會賦予第 1 棒特別最終交換權！第 1 棒可以決定保留自己手中的禮物，或與場上任何一份非冰凍的已開禮物強制互換。
+              </p>
+            </div>
+          </div>
+
+          {/* Rule 8 */}
+          <div className="flex gap-3.5 p-3.5 rounded-xl bg-purple-50 border border-purple-200/80">
+            <div className="h-7 w-7 rounded-lg bg-purple-200 text-purple-900 flex items-center justify-center shrink-0 mt-0.5 font-bold text-xs">
+              8
+            </div>
+            <div>
+              <h4 className="font-bold text-purple-900 flex items-center gap-1.5 text-sm">
+                <Swords className="w-4 h-4 text-purple-700" /> 終極對決模式 (Final Showdown)
+              </h4>
+              <p className="text-purple-800 text-xs mt-1">
+                所有回合結束後（預設開啟），凡是手上拿著「從未被搶過」禮物的玩家，都可以從最後一位行動的玩家開始依序選擇搶奪其他禮物！在終極對決回合中，每份禮物的搶奪上限會暫時從 3 次提升至 4 次（僅限此回合）。
               </p>
             </div>
           </div>

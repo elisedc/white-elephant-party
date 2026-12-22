@@ -1,12 +1,14 @@
 import React from 'react'
 import { Gift as GiftIcon, Flame, Snowflake, Sparkles } from 'lucide-react'
-import { Participant, Gift, GameSettings } from '@/types/game'
+import { Participant, Gift, GameSettings, GamePhase } from '@/types/game'
+import { getEffectiveMaxSteals } from '@/lib/showdownLogic'
 
 interface ParticipantsGridProps {
   participants: Participant[]
   gifts: Gift[]
   activeParticipantId: string
   settings: GameSettings
+  phase?: GamePhase
 }
 
 export const ParticipantsGrid: React.FC<ParticipantsGridProps> = ({
@@ -14,7 +16,9 @@ export const ParticipantsGrid: React.FC<ParticipantsGridProps> = ({
   gifts,
   activeParticipantId,
   settings,
+  phase,
 }) => {
+  const maxSteals = getEffectiveMaxSteals(settings, phase)
   const sortedParticipants = [...participants].sort(
     (a, b) => (a.order || 999) - (b.order || 999)
   )
@@ -96,7 +100,7 @@ export const ParticipantsGrid: React.FC<ParticipantsGridProps> = ({
                     ) : gift.stealCount > 0 ? (
                       <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded flex items-center gap-0.5">
                         <Flame className="w-2.5 h-2.5 text-orange-500 fill-orange-500" />
-                        搶過 {gift.stealCount}/{settings.maxSteals}
+                        搶過 {gift.stealCount}/{maxSteals}
                       </span>
                     ) : (
                       <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">

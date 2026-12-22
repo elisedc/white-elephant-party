@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/dialog'
 import { Gift as GiftIcon } from 'lucide-react'
 import { OpenedGiftsGrid } from './OpenedGiftsGrid'
-import { Gift, Participant, GameSettings } from '@/types/game'
+import { Gift, Participant, GameSettings, GamePhase } from '@/types/game'
 
 interface OpenedGiftsModalProps {
   open: boolean
@@ -15,6 +15,7 @@ interface OpenedGiftsModalProps {
   gifts: Gift[]
   participants: Participant[]
   settings: GameSettings
+  phase?: GamePhase
 }
 
 export const OpenedGiftsModal: React.FC<OpenedGiftsModalProps> = ({
@@ -23,6 +24,7 @@ export const OpenedGiftsModal: React.FC<OpenedGiftsModalProps> = ({
   gifts,
   participants,
   settings,
+  phase,
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -39,6 +41,7 @@ export const OpenedGiftsModal: React.FC<OpenedGiftsModalProps> = ({
             gifts={gifts}
             participants={participants}
             settings={settings}
+            phase={phase}
           />
         </div>
       </DialogContent>

@@ -149,6 +149,8 @@ export const GameSetupForm: React.FC<GameSetupFormProps> = ({
             </span>
             <span>•</span>
             <span>第 1 棒最終交換：{settings.allowPlayer1Swap ? '開啟' : '關閉'}</span>
+            <span>•</span>
+            <span>終極對決回合：{settings.allowFinalShowdown !== false ? '開啟' : '關閉'}</span>
           </div>
         </div>
 
@@ -578,6 +580,18 @@ export const GameSetupForm: React.FC<GameSetupFormProps> = ({
                   className="rounded border-stone-300 text-rose-600 focus:ring-stone-400 w-4 h-4"
                 />
                 <span className="font-medium">允許第 1 棒在所有玩家結束後享有「最終交換權」</span>
+              </label>
+
+              <label className="text-xs text-stone-700 flex items-start gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={settings.allowFinalShowdown !== false}
+                  onChange={(e) => onUpdateSettings({ allowFinalShowdown: e.target.checked })}
+                  className="rounded border-stone-300 text-purple-600 focus:ring-stone-400 w-4 h-4 mt-0.5 shrink-0"
+                />
+                <span className="font-medium leading-snug">
+                  終極對決模式 (Final Showdown)：所有回合結束後，持有「從未被搶過」禮物的玩家可由最後行動者起依序搶奪禮物（僅本回合搶奪上限改為 4 次）
+                </span>
               </label>
 
               <label className="text-xs text-stone-700 flex items-center gap-2 cursor-pointer select-none">

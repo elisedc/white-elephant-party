@@ -1,6 +1,6 @@
 import React from 'react'
 import { Button } from '@/components/ui/button'
-import { Gift, BookOpen, Volume2, VolumeX, Snowflake, RotateCcw, QrCode } from 'lucide-react'
+import { Gift, BookOpen, Volume2, VolumeX, Snowflake, RotateCcw, QrCode, LogOut } from 'lucide-react'
 import { GamePhase } from '@/types/game'
 
 interface ChristmasHeaderProps {
@@ -134,6 +134,19 @@ export const ChristmasHeader: React.FC<ChristmasHeaderProps> = ({
             <RotateCcw className="w-3.5 h-3.5 sm:mr-1 text-rose-600" />
             <span>建立新局</span>
           </Button>
+
+          {onBackToLanding && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onBackToLanding}
+              className="text-xs h-8 px-2.5 border-stone-200 text-stone-600 hover:text-stone-900 bg-white hover:bg-stone-50 shadow-2xs font-medium"
+              title="離開此局返回大廳"
+            >
+              <LogOut className="w-3.5 h-3.5 sm:mr-1 text-stone-500" />
+              <span className="hidden sm:inline">離開</span>
+            </Button>
+          )}
         </div>
       </div>
     </header>

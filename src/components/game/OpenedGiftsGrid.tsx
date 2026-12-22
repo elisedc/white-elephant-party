@@ -1,18 +1,22 @@
 import React from 'react'
 import { Gift as GiftIcon, Flame, Snowflake, User } from 'lucide-react'
-import { Gift, Participant, GameSettings } from '@/types/game'
+import { Gift, Participant, GameSettings, GamePhase } from '@/types/game'
+import { getEffectiveMaxSteals } from '@/lib/showdownLogic'
 
 interface OpenedGiftsGridProps {
   gifts: Gift[]
   participants: Participant[]
   settings: GameSettings
+  phase?: GamePhase
 }
 
 export const OpenedGiftsGrid: React.FC<OpenedGiftsGridProps> = ({
   gifts,
   participants,
   settings,
+  phase,
 }) => {
+  const maxSteals = getEffectiveMaxSteals(settings, phase)
   const getOwner = (ownerId: string) => {
     return participants.find((part) => part.id === ownerId)
   }
@@ -29,7 +33,7 @@ export const OpenedGiftsGrid: React.FC<OpenedGiftsGridProps> = ({
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       {gifts.map((gift) => {
             const owner = getOwner(gift.currentOwnerId)
-            const remainingSteals = settings.maxSteals - gift.stealCount
+            const remainingSteals = Math.max(0, maxSteals - gift.stealCount)
 
             return (
               <div
@@ -55,7 +59,7 @@ export const OpenedGiftsGrid: React.FC<OpenedGiftsGridProps> = ({
                     ) : gift.stealCount > 0 ? (
                       <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded flex items-center gap-0.5 shrink-0">
                         <Flame className="w-2.5 h-2.5 text-orange-500 fill-orange-500" />
-                        搶過 {gift.stealCount}/{settings.maxSteals}
+                        搶過 {gift.stealCount}/{maxSteals}
                       </span>
                     ) : (
                       <span className="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded shrink-0">

@@ -7,7 +7,7 @@ import {
 } from '@/components/ui/dialog'
 import { Users } from 'lucide-react'
 import { ParticipantsGrid } from './ParticipantsGrid'
-import { Participant, Gift, GameSettings } from '@/types/game'
+import { Participant, Gift, GameSettings, GamePhase } from '@/types/game'
 
 interface ParticipantsModalProps {
   open: boolean
@@ -16,6 +16,7 @@ interface ParticipantsModalProps {
   gifts: Gift[]
   activeParticipantId: string
   settings: GameSettings
+  phase?: GamePhase
 }
 
 export const ParticipantsModal: React.FC<ParticipantsModalProps> = ({
@@ -25,6 +26,7 @@ export const ParticipantsModal: React.FC<ParticipantsModalProps> = ({
   gifts,
   activeParticipantId,
   settings,
+  phase,
 }) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -42,6 +44,7 @@ export const ParticipantsModal: React.FC<ParticipantsModalProps> = ({
             gifts={gifts}
             activeParticipantId={activeParticipantId}
             settings={settings}
+            phase={phase}
           />
         </div>
       </DialogContent>

@@ -1,4 +1,4 @@
-export type GamePhase = 'SETUP' | 'DRAWING' | 'PLAYING' | 'FINAL_SWAP' | 'FINISHED'
+export type GamePhase = 'SETUP' | 'DRAWING' | 'PLAYING' | 'FINAL_SWAP' | 'FINAL_SHOWDOWN' | 'FINISHED'
 
 export interface Participant {
   id: string
@@ -9,6 +9,7 @@ export interface Participant {
   hasPlayed?: boolean
   joinedVia?: 'online' | 'local'
   isManual?: boolean
+  lastActionSeq?: number // Monotonic action sequence when this participant last took a turn
 }
 
 export interface Gift {
@@ -29,6 +30,7 @@ export interface GameSettings {
   priceLimit: string
   maxSteals: number // Default 3
   allowPlayer1Swap: boolean // Default true
+  allowFinalShowdown?: boolean // Default true
   allowImmediateStealBack: boolean // Default false
   mode?: 'online' | 'local'
 }
@@ -43,6 +45,7 @@ export interface ActionLog {
     | 'STEAL_GIFT'
     | 'FREEZE_GIFT'
     | 'FINAL_SWAP'
+    | 'FINAL_SHOWDOWN'
     | 'GAME_FINISH'
     | 'PLAYER_JOINED'
     | 'CHAT_MESSAGE'
@@ -66,6 +69,9 @@ export interface TurnState {
   lastVictimId?: string // Participant whose gift was just stolen
   turnStepCount: number // How many steals have happened in this single round
   displacedGiftId?: string // The floating gift in the pool during final round (Player 1's original gift)
+  actionSeqCounter?: number // Increments whenever a participant takes a turn
+  showdownQueue?: string[] // Ordered participant IDs eligible for Final Showdown
+  showdownActedIds?: string[] // Participant IDs who already had a turn/reaction in Final Showdown
 }
 
 export interface GameState {
@@ -80,6 +86,7 @@ export interface GameState {
   turnState: TurnState
   unopenedGiftsCount: number
   historyStack: string[] // Serialized snapshots for Undo support
+  isClosed?: boolean
 }
 
 export interface GameMetadata {

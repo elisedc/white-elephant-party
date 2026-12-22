@@ -22,7 +22,9 @@ import {
   Shuffle,
   PartyPopper,
   MessageSquare,
+  Swords,
 } from 'lucide-react'
+import { getEffectiveMaxSteals } from '@/lib/showdownLogic'
 import {
   Dialog,
   DialogContent,
@@ -104,6 +106,16 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
     }
   }, [isRoomClosed, roomClosedMessage, closedInfo.isClosed])
 
+  // Update closedInfo if gameState has isClosed flag
+  useEffect(() => {
+    if (gameState?.isClosed && !closedInfo.isClosed) {
+      setClosedInfo({
+        isClosed: true,
+        message: '主辦人已離開或結束此局遊戲',
+      })
+    }
+  }, [gameState?.isClosed, closedInfo.isClosed])
+
   // Countdown timer when room is closed
   useEffect(() => {
     if (!closedInfo.isClosed) return
@@ -158,6 +170,8 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
         return <Snowflake className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
       case 'FINAL_SWAP':
         return <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+      case 'FINAL_SHOWDOWN':
+        return <Swords className="w-3.5 h-3.5 text-purple-600 shrink-0" />
       case 'DRAW_ORDER':
         return <Shuffle className="w-3.5 h-3.5 text-purple-600 shrink-0" />
       case 'PLAYER_JOINED':
@@ -782,6 +796,55 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
           )
         })()}
 
+        {/* PHASE: FINAL_SHOWDOWN */}
+        {gameState?.phase === 'FINAL_SHOWDOWN' && (() => {
+          const activeShowdownPlayer = gameState.participants.find(
+            (p) => p.id === gameState.turnState.activeParticipantId
+          )
+          const isMe = activeShowdownPlayer?.id === myPlayer?.id
+          const displacedGift = gameState.turnState.displacedGiftId
+            ? gameState.gifts.find((g) => g.id === gameState.turnState.displacedGiftId)
+            : undefined
+          const showdownLimit = getEffectiveMaxSteals(gameState.settings, gameState.phase)
+
+          return (
+            <div
+              className={`p-5 rounded-3xl border text-center space-y-2 ${
+                isMe
+                  ? 'border-purple-400 bg-purple-50/90 ring-2 ring-purple-300'
+                  : 'border-purple-300 bg-purple-50/70'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800">
+                {!displacedGift ? (
+                  <Swords className="w-3.5 h-3.5 text-purple-600" />
+                ) : (
+                  <Flame className="w-3.5 h-3.5 text-rose-600 fill-rose-600" />
+                )}
+                {!displacedGift
+                  ? `終極對決回合 • 上限 ${showdownLimit} 次`
+                  : `終極對決反擊 • 上限 ${showdownLimit} 次`}
+              </span>
+              <h3 className="text-xl font-bold text-stone-900">
+                {isMe
+                  ? !displacedGift
+                    ? '輪到你發動終極對決搶禮！'
+                    : '你的禮物被搶走了！輪到你做決定！'
+                  : !displacedGift
+                  ? `輪到【${activeShowdownPlayer?.name}】發動終極搶禮！`
+                  : `【${activeShowdownPlayer?.name}】的禮物被搶走了！`}
+              </h3>
+              <p className="text-xs text-stone-600">
+                {isMe
+                  ? !displacedGift
+                    ? `你的禮物從未被搶過！請看大螢幕，可搶任一份未滿 ${showdownLimit} 次的禮物或保留目前禮物！`
+                    : `請看大螢幕，可搶其他未滿 ${showdownLimit} 次的禮物，或收下待認領禮物【${displacedGift?.title || '禮物'}】！`
+                  : `本回合搶奪上限提升為 ${showdownLimit} 次，持有未曾被搶過禮物的玩家正依序進行最終對決！`}
+              </p>
+            </div>
+          )
+        })()}
+
         {/* PHASE: FINISHED */}
         {gameState?.phase === 'FINISHED' && (
           <div className="bg-white p-6 rounded-3xl border border-stone-200 text-center space-y-3">
@@ -924,6 +987,7 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
                   const isSteal = log.type === 'STEAL_GIFT'
                   const isFreeze = log.type === 'FREEZE_GIFT'
                   const isOpen = log.type === 'OPEN_GIFT'
+                  const isShowdown = log.type === 'FINAL_SHOWDOWN'
                   const isChat = log.type === 'CHAT_MESSAGE'
                   const isEmoji = log.type === 'EMOJI_REACTION'
                   const displayEmojis = log.emojis || (log.emoji ? [log.emoji] : [])
@@ -935,13 +999,15 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
                           ? 'border-sky-200 bg-sky-50/70 text-sky-950'
                           : isEmoji
                             ? 'border-amber-200 bg-amber-50/60 text-amber-950'
-                            : isFreeze
-                              ? 'border-cyan-200 bg-cyan-50/70 text-cyan-950'
-                              : isSteal
-                                ? 'border-amber-200 bg-amber-50/70 text-amber-950'
-                                : isOpen
-                                  ? 'border-rose-200 bg-rose-50/50 text-rose-950'
-                                  : 'border-stone-200/80 bg-stone-50/60 text-stone-800'
+                            : isShowdown
+                              ? 'border-purple-200 bg-purple-50/70 text-purple-950'
+                              : isFreeze
+                                ? 'border-cyan-200 bg-cyan-50/70 text-cyan-950'
+                                : isSteal
+                                  ? 'border-amber-200 bg-amber-50/70 text-amber-950'
+                                  : isOpen
+                                    ? 'border-rose-200 bg-rose-50/50 text-rose-950'
+                                    : 'border-stone-200/80 bg-stone-50/60 text-stone-800'
                         }`}
                     >
                       <div className="flex items-center justify-between gap-1 mb-1">
