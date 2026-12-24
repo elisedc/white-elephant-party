@@ -8,7 +8,6 @@ import {
   Sparkles,
   ChevronRight,
   ArrowRight,
-  Users,
   Crown,
   Swords,
   Check,
@@ -22,8 +21,7 @@ interface TurnStatusBannerProps {
   onStealGiftClick: () => void
   onPassFinalRoundClick?: () => void
   onUndoClick: () => void
-  onOpenParticipants: () => void
-  onOpenOpenedGifts: () => void
+  onOpenStandings: () => void
   canSteal: boolean
 }
 
@@ -33,8 +31,7 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
   onStealGiftClick,
   onPassFinalRoundClick,
   onUndoClick,
-  onOpenParticipants,
-  onOpenOpenedGifts,
+  onOpenStandings,
   canSteal,
 }) => {
   const activeParticipant = game.participants.find(
@@ -80,8 +77,8 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
   const showdownLimit = Math.max(4, game.settings.maxSteals)
   const simulatedGiftsAfterSwapPass = displacedGift && activeParticipant
     ? game.gifts.map((g) =>
-        g.id === displacedGift.id ? { ...g, currentOwnerId: activeParticipant.id } : g
-      )
+      g.id === displacedGift.id ? { ...g, currentOwnerId: activeParticipant.id } : g
+    )
     : game.gifts
   const hasFinalShowdownNext =
     isFinalSwap &&
@@ -99,15 +96,14 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
     <div className="space-y-4">
       {/* Main Turn Card */}
       <div
-        className={`rounded-3xl border p-6 sm:p-7 shadow-xs text-center transition-all ${
-          isStealReaction
+        className={`rounded-3xl border p-6 sm:p-7 shadow-xs text-center transition-all ${isStealReaction
             ? 'border-rose-300 bg-rose-50/80 ring-1 ring-rose-200'
             : isFinalSwap
-            ? 'border-amber-300 bg-amber-50/70'
-            : isFinalShowdown
-            ? 'border-purple-300 bg-purple-50/70'
-            : 'border-stone-200 bg-white'
-        }`}
+              ? 'border-amber-300 bg-amber-50/70'
+              : isFinalShowdown
+                ? 'border-purple-300 bg-purple-50/70'
+                : 'border-stone-200 bg-white'
+          }`}
       >
         {/* Phase Pill */}
         <div className="flex flex-wrap items-center justify-center gap-2 mb-3">
@@ -169,14 +165,14 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
                 ? '你的禮物剛剛被搶走，請選擇【收下待認領禮物】或【搶奪場上禮物】！'
                 : '所有人都已拆開禮物！請選擇【保留目前禮物】或【搶奪場上禮物】'
               : isFinalShowdown
-              ? isStealReaction
-                ? `你的禮物剛剛被搶走，請選擇【收下待認領禮物】或【搶奪其他未滿 ${effectiveMaxSteals} 次的禮物】！`
-                : `你手中的禮物從未被搶過！本回合搶奪上限提升為 ${effectiveMaxSteals} 次，請選擇保留或搶奪`
-              : isStealReaction
-              ? '你的禮物剛剛被搶走，請選擇拆新禮物或搶奪其他人的禮物！'
-              : isFirstTurn
-              ? '第 1 棒開場，請先拆開一份全新的禮物'
-              : '請選擇【拆開全新禮物】或【搶奪場上禮物】'}
+                ? isStealReaction
+                  ? `你的禮物剛剛被搶走，請選擇【收下待認領禮物】或【搶奪其他未滿 ${effectiveMaxSteals} 次的禮物】！`
+                  : `你手中的禮物從未被搶過！本回合搶奪上限提升為 ${effectiveMaxSteals} 次，請選擇保留或搶奪`
+                : isStealReaction
+                  ? '你的禮物剛剛被搶走，請選擇拆新禮物或搶奪其他人的禮物！'
+                  : isFirstTurn
+                    ? '第 1 棒開場，請先拆開一份全新的禮物'
+                    : '請選擇【拆開全新禮物】或【搶奪場上禮物】'}
           </p>
         </div>
 
@@ -243,15 +239,13 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
                 <p className="text-xs text-emerald-100 mt-1">
                   {isFinalSwap
                     ? isStealReaction
-                      ? `收下【${displacedGift?.title || '禮物'}】，${
-                          hasFinalShowdownNext ? '進入終極對決回合' : '結束交換禮物'
-                        }`
-                      : `保留【${activeGift?.title || '禮物'}】，${
-                          hasFinalShowdownNext ? '進入終極對決回合' : '結束交換禮物'
-                        }`
+                      ? `收下【${displacedGift?.title || '禮物'}】，${hasFinalShowdownNext ? '進入終極對決回合' : '結束交換禮物'
+                      }`
+                      : `保留【${activeGift?.title || '禮物'}】，${hasFinalShowdownNext ? '進入終極對決回合' : '結束交換禮物'
+                      }`
                     : isStealReaction
-                    ? `收下待認領的【${displacedGift?.title || '禮物'}】，不再搶奪其他人`
-                    : `保留自己未曾被搶過的【${activeGift?.title || '禮物'}】`}
+                      ? `收下待認領的【${displacedGift?.title || '禮物'}】，不再搶奪其他人`
+                      : `保留自己未曾被搶過的【${activeGift?.title || '禮物'}】`}
                 </p>
               </div>
             </button>
@@ -260,28 +254,25 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
               type="button"
               disabled={game.unopenedGiftsCount <= 0}
               onClick={onOpenGiftClick}
-              className={`group text-left p-5 rounded-2xl transition-all flex flex-col justify-between min-h-[140px] ${
-                game.unopenedGiftsCount > 0
+              className={`group text-left p-5 rounded-2xl transition-all flex flex-col justify-between min-h-[140px] ${game.unopenedGiftsCount > 0
                   ? 'bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white shadow-md border border-rose-500 cursor-pointer'
                   : 'bg-stone-200 text-stone-400 border border-stone-200 opacity-60 cursor-not-allowed'
-              }`}
+                }`}
             >
               <div className="flex items-center justify-between">
                 <div
-                  className={`h-11 w-11 rounded-xl flex items-center justify-center text-xl ${
-                    game.unopenedGiftsCount > 0
+                  className={`h-11 w-11 rounded-xl flex items-center justify-center text-xl ${game.unopenedGiftsCount > 0
                       ? 'bg-white/20 text-white'
                       : 'bg-stone-300 text-stone-400'
-                  }`}
+                    }`}
                 >
                   <Gift className="w-5 h-5 text-white" />
                 </div>
                 <span
-                  className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${
-                    game.unopenedGiftsCount > 0
+                  className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${game.unopenedGiftsCount > 0
                       ? 'bg-white/20 text-white border-white/30'
                       : 'bg-stone-300 text-stone-500 border-stone-300'
-                  }`}
+                    }`}
                 >
                   剩 {game.unopenedGiftsCount} 份未拆
                 </span>
@@ -306,19 +297,17 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
             type="button"
             disabled={!canSteal}
             onClick={onStealGiftClick}
-            className={`group text-left p-5 rounded-2xl transition-all flex flex-col justify-between min-h-[140px] ${
-              canSteal
+            className={`group text-left p-5 rounded-2xl transition-all flex flex-col justify-between min-h-[140px] ${canSteal
                 ? isFinalPhase
                   ? 'bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white shadow-md border border-rose-500 cursor-pointer'
                   : 'bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white shadow-md border border-emerald-600 cursor-pointer'
                 : 'bg-stone-200 text-stone-400 border border-stone-200 opacity-60 cursor-not-allowed'
-            }`}
+              }`}
           >
             <div className="flex items-center justify-between">
               <div
-                className={`h-11 w-11 rounded-xl flex items-center justify-center text-xl ${
-                  canSteal ? 'bg-white/20 text-white' : 'bg-stone-300 text-stone-400'
-                }`}
+                className={`h-11 w-11 rounded-xl flex items-center justify-center text-xl ${canSteal ? 'bg-white/20 text-white' : 'bg-stone-300 text-stone-400'
+                  }`}
               >
                 <Flame className="w-5 h-5 fill-current text-white" />
               </div>
@@ -341,19 +330,18 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
                 <ChevronRight className="w-5 h-5 text-white/80 group-hover:text-white group-hover:translate-x-1 transition-all" />
               </div>
               <p
-                className={`text-xs mt-1 ${
-                  canSteal
+                className={`text-xs mt-1 ${canSteal
                     ? isFinalPhase
                       ? 'text-rose-100'
                       : 'text-emerald-100'
                     : 'text-stone-500'
-                }`}
+                  }`}
               >
                 {isFinalShowdown
                   ? `搶奪場上未滿 ${effectiveMaxSteals} 次的禮物，讓被搶者反擊`
                   : isFinalSwap
-                  ? '搶奪場上尚未冷凍的禮物，讓被搶者反擊'
-                  : '奪取前面玩家已開禮物，讓被搶者反擊'}
+                    ? '搶奪場上尚未冷凍的禮物，讓被搶者反擊'
+                    : '奪取前面玩家已開禮物，讓被搶者反擊'}
               </p>
             </div>
           </button>
@@ -365,21 +353,11 @@ export const TurnStatusBanner: React.FC<TurnStatusBannerProps> = ({
         <Button
           variant="outline"
           size="sm"
-          onClick={onOpenParticipants}
-          className="text-xs h-9 px-3.5 border-stone-200 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs"
-        >
-          <Users className="w-3.5 h-3.5 mr-1.5 text-stone-500" />
-          查看玩家名單 ({game.participants.length})
-        </Button>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onOpenOpenedGifts}
-          className="text-xs h-9 px-3.5 border-stone-200 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs"
+          onClick={onOpenStandings}
+          className="text-xs h-9 px-4 border-stone-200 bg-white hover:bg-stone-50 text-stone-700 font-semibold shadow-2xs"
         >
           <Gift className="w-3.5 h-3.5 mr-1.5 text-rose-500" />
-          已開禮物清單 ({game.gifts.length})
+          目前戰況
         </Button>
 
         {hasHistory && (

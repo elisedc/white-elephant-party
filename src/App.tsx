@@ -11,8 +11,7 @@ import { LiveStreamFeed } from '@/components/game/LiveStreamFeed'
 import { OpenGiftModal } from '@/components/game/OpenGiftModal'
 import { StealGiftModal } from '@/components/game/StealGiftModal'
 import { PhaseTransitionOverlay, TransitionVariant } from '@/components/game/PhaseTransitionOverlay'
-import { ParticipantsModal } from '@/components/game/ParticipantsModal'
-import { OpenedGiftsModal } from '@/components/game/OpenedGiftsModal'
+import { CurrentStandingsModal } from '@/components/game/CurrentStandingsModal'
 import { NextPlayerAnnounceModal } from '@/components/game/NextPlayerAnnounceModal'
 import { DrawingRevealScreen } from '@/components/game/DrawingRevealScreen'
 import { GameSummary } from '@/components/summary/GameSummary'
@@ -170,9 +169,8 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
   const [openGiftModalOpen, setOpenGiftModalOpen] = useState(false)
   const [stealGiftModalOpen, setStealGiftModalOpen] = useState(false)
 
-  // Modals for secondary info
-  const [participantsModalOpen, setParticipantsModalOpen] = useState(false)
-  const [openedGiftsModalOpen, setOpenedGiftsModalOpen] = useState(false)
+  // Unified standings modal (players + turn order + gifts)
+  const [standingsModalOpen, setStandingsModalOpen] = useState(false)
 
   // Auto popup announcement dialog when next scheduled player is up (not steal reactions!)
   const [announcedTurn, setAnnouncedTurn] = useState<number | null>(null)
@@ -450,8 +448,7 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
                 onStealGiftClick={() => setStealGiftModalOpen(true)}
                 onPassFinalRoundClick={handlePassFinalRound}
                 onUndoClick={undoLastAction}
-                onOpenParticipants={() => setParticipantsModalOpen(true)}
-                onOpenOpenedGifts={() => setOpenedGiftsModalOpen(true)}
+                onOpenStandings={() => setStandingsModalOpen(true)}
                 canSteal={canSteal}
               />
             </div>
@@ -518,23 +515,15 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
         onSteal={handleStealAction}
       />
 
-      {/* Full Participants Roster Modal (1 Column, On-demand) */}
-      <ParticipantsModal
-        open={participantsModalOpen}
-        onOpenChange={setParticipantsModalOpen}
+      {/* Unified Current Standings Modal */}
+      <CurrentStandingsModal
+        open={standingsModalOpen}
+        onOpenChange={setStandingsModalOpen}
         participants={game.participants}
         gifts={game.gifts}
         activeParticipantId={game.turnState.activeParticipantId}
-        settings={game.settings}
-        phase={game.phase}
-      />
-
-      {/* Opened Gifts List Modal (On-demand) */}
-      <OpenedGiftsModal
-        open={openedGiftsModalOpen}
-        onOpenChange={setOpenedGiftsModalOpen}
-        gifts={game.gifts}
-        participants={game.participants}
+        isStealReaction={isReactionTurn}
+        displacedGiftId={game.turnState.displacedGiftId}
         settings={game.settings}
         phase={game.phase}
       />
