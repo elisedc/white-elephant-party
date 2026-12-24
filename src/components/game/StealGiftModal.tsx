@@ -7,8 +7,9 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Flame, Snowflake, ShieldAlert, User, Tag } from 'lucide-react'
-import { Gift, Participant, GameSettings } from '@/types/game'
+import { Flame, Snowflake, ShieldAlert, User } from 'lucide-react'
+import { Gift, Participant, GameSettings, GamePhase } from '@/types/game'
+import { getEffectiveMaxSteals } from '@/lib/showdownLogic'
 
 interface StealGiftModalProps {
   open: boolean
@@ -17,6 +18,9 @@ interface StealGiftModalProps {
   participants: Participant[]
   activeParticipantId: string
   lastStolenGiftId?: string
+  displacedGiftId?: string
+  isStealReaction?: boolean
+  phase?: GamePhase
   settings: GameSettings
   onSteal: (targetGiftId: string) => void
 }
@@ -28,18 +32,24 @@ export const StealGiftModal: React.FC<StealGiftModalProps> = ({
   participants,
   activeParticipantId,
   lastStolenGiftId,
+  displacedGiftId,
+  isStealReaction = false,
+  phase,
   settings,
   onSteal,
 }) => {
   const getParticipant = (id: string) => participants.find((p) => p.id === id)
+  const effectiveMaxSteals = getEffectiveMaxSteals(settings, phase)
 
   const eligibleGifts = gifts.filter(
-    (g) => g.currentOwnerId !== activeParticipantId
+    (g) => g.currentOwnerId !== activeParticipantId && g.id !== displacedGiftId
   )
 
   const handleSelectGift = (gift: Gift) => {
-    if (gift.isFrozen) return
-    if (!settings.allowImmediateStealBack && gift.id === lastStolenGiftId) {
+    const isGiftFrozen = gift.isFrozen || gift.stealCount >= effectiveMaxSteals
+    if (isGiftFrozen) return
+    const checkStealBack = phase === 'PLAYING' || isStealReaction
+    if (checkStealBack && !settings.allowImmediateStealBack && gift.id === lastStolenGiftId) {
       alert('規則限制：你不能立刻搶回上一秒才剛被搶走的那份禮物！請挑選其他人的禮物。')
       return
     }
@@ -54,9 +64,14 @@ export const StealGiftModal: React.FC<StealGiftModalProps> = ({
           <DialogTitle className="text-xl text-stone-900 flex items-center gap-2">
             <Flame className="w-5 h-5 text-amber-500 fill-amber-500" />
             挑選搶奪場上的已開禮物
+            {phase === 'FINAL_SHOWDOWN' && (
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">
+                終極對決上限 {effectiveMaxSteals} 次
+              </span>
+            )}
           </DialogTitle>
           <DialogDescription className="text-stone-500 text-xs">
-            點選你想搶奪的禮物。請注意：已達到 {settings.maxSteals} 次上限的冰凍禮物無法掠奪。
+            點選你想搶奪的禮物。請注意：已達到 {effectiveMaxSteals} 次上限的冰凍禮物無法掠奪。
           </DialogDescription>
         </DialogHeader>
 
@@ -68,16 +83,18 @@ export const StealGiftModal: React.FC<StealGiftModalProps> = ({
           ) : (
             eligibleGifts.map((gift) => {
               const owner = getParticipant(gift.currentOwnerId)
+              const checkStealBack = phase === 'PLAYING' || isStealReaction
               const isForbiddenStealBack =
-                !settings.allowImmediateStealBack && gift.id === lastStolenGiftId
-              const isDisabled = gift.isFrozen || isForbiddenStealBack
-              const remainingSteals = settings.maxSteals - gift.stealCount
+                checkStealBack && !settings.allowImmediateStealBack && gift.id === lastStolenGiftId
+              const isGiftFrozen = gift.isFrozen || gift.stealCount >= effectiveMaxSteals
+              const isDisabled = isGiftFrozen || isForbiddenStealBack
+              const remainingSteals = Math.max(0, effectiveMaxSteals - gift.stealCount)
 
               return (
                 <div
                   key={gift.id}
                   className={`p-3.5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs ${
-                    gift.isFrozen
+                    isGiftFrozen
                       ? 'border-cyan-200 bg-cyan-50/50 opacity-75'
                       : isForbiddenStealBack
                       ? 'border-red-200 bg-red-50/50 opacity-60'
@@ -90,7 +107,7 @@ export const StealGiftModal: React.FC<StealGiftModalProps> = ({
                         {gift.title}
                       </h4>
 
-                      {gift.isFrozen ? (
+                      {isGiftFrozen ? (
                         <span className="text-[10px] font-semibold text-cyan-700 bg-cyan-100 border border-cyan-200 px-1.5 py-0.5 rounded flex items-center gap-0.5">
                           <Snowflake className="w-2.5 h-2.5" />
                           已冰凍鎖定 (無法搶奪)
@@ -103,7 +120,7 @@ export const StealGiftModal: React.FC<StealGiftModalProps> = ({
                       ) : (
                         <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded flex items-center gap-0.5">
                           <Flame className="w-2.5 h-2.5 text-orange-500 fill-orange-500" />
-                          已掠奪 {gift.stealCount}/{settings.maxSteals} 次
+                          已掠奪 {gift.stealCount}/{effectiveMaxSteals} 次
                           {remainingSteals === 1 && ' (再搶 1 次即冰凍)'}
                         </span>
                       )}
@@ -142,7 +159,7 @@ export const StealGiftModal: React.FC<StealGiftModalProps> = ({
                           : 'bg-amber-500 hover:bg-amber-600 text-white'
                       }`}
                     >
-                      {gift.isFrozen ? (
+                      {isGiftFrozen ? (
                         <>
                           <Snowflake className="w-3.5 h-3.5 mr-1 text-cyan-600" />
                           已冰凍
