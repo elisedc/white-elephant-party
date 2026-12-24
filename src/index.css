@@ -152,3 +152,88 @@
   will-change: transform;
   animation: meet-reaction-sway 1.5s ease-in-out infinite alternate;
 }
+
+/* Dramatic Phase Transition Animations (FINAL_SWAP & FINAL_SHOWDOWN) */
+@keyframes phase-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes phase-emblem-slam {
+  0% {
+    opacity: 0;
+    transform: scale(0.35) rotate(-14deg);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.14) rotate(4deg);
+  }
+  85% {
+    transform: scale(0.96) rotate(-1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes phase-ring-expand {
+  0% {
+    opacity: 0.75;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+@keyframes phase-text-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes phase-light-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.phase-backdrop-enter {
+  animation: phase-backdrop-in 0.35s ease-out forwards;
+}
+
+.phase-emblem-slam {
+  animation: phase-emblem-slam 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.phase-ring-expand {
+  animation: phase-ring-expand 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.phase-text-rise {
+  opacity: 0;
+  animation: phase-text-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.phase-light-sweep {
+  animation: phase-light-sweep 1.3s ease-in-out 0.25s forwards;
+}

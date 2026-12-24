@@ -103,6 +103,66 @@ class SoundEffects {
       })
     } catch {}
   }
+
+  // Dramatic intro fanfare for FINAL_SWAP / FINAL_SHOWDOWN transitions
+  playDramaticIntro(variant: 'swap' | 'showdown') {
+    try {
+      const ctx = this.getContext()
+      if (!ctx) return
+      const now = ctx.currentTime
+
+      if (variant === 'swap') {
+        // Royal fanfare: G4 -> C5 -> E5 -> G5 (sustained)
+        const seq = [
+          { freq: 392.0, time: 0, dur: 0.14 },
+          { freq: 523.25, time: 0.12, dur: 0.14 },
+          { freq: 659.25, time: 0.24, dur: 0.16 },
+          { freq: 783.99, time: 0.38, dur: 0.75 },
+        ]
+        seq.forEach(({ freq, time, dur }) => {
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          osc.type = 'triangle'
+          osc.frequency.setValueAtTime(freq, now + time)
+          gain.gain.setValueAtTime(0.18, now + time)
+          gain.gain.exponentialRampToValueAtTime(0.001, now + time + dur)
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+          osc.start(now + time)
+          osc.stop(now + time + dur)
+        })
+      } else {
+        // Showdown impact bass + rising heroic chord
+        const bass = ctx.createOscillator()
+        const bassGain = ctx.createGain()
+        bass.type = 'sine'
+        bass.frequency.setValueAtTime(110, now)
+        bass.frequency.exponentialRampToValueAtTime(55, now + 0.5)
+        bassGain.gain.setValueAtTime(0.28, now)
+        bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55)
+        bass.connect(bassGain)
+        bassGain.connect(ctx.destination)
+        bass.start(now)
+        bass.stop(now + 0.55)
+
+        const notes = [293.66, 349.23, 440.0, 587.33, 880.0] // D4 F4 A4 D5 A5
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator()
+          const gain = ctx.createGain()
+          osc.type = idx === notes.length - 1 ? 'triangle' : 'sawtooth'
+          const t = now + idx * 0.09
+          const dur = idx === notes.length - 1 ? 0.9 : 0.22
+          osc.frequency.setValueAtTime(freq, t)
+          gain.gain.setValueAtTime(idx === notes.length - 1 ? 0.2 : 0.1, t)
+          gain.gain.exponentialRampToValueAtTime(0.001, t + dur)
+          osc.connect(gain)
+          gain.connect(ctx.destination)
+          osc.start(t)
+          osc.stop(t + dur)
+        })
+      }
+    } catch {}
+  }
 }
 
 export const sounds = new SoundEffects()

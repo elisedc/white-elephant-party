@@ -35,6 +35,7 @@ import {
 import confetti from 'canvas-confetti'
 import { sounds } from '@/lib/sound'
 import { FloatingReactionsOverlay, useFloatingReactions } from '@/components/common/FloatingReactionsOverlay'
+import { PhaseTransitionOverlay, TransitionVariant } from '@/components/game/PhaseTransitionOverlay'
 
 interface PlayerMobileViewProps {
   roomId: string
@@ -145,6 +146,25 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
   // Modal / Dialog state
   const [showStatusDialog, setShowStatusDialog] = useState(false)
   const [acknowledgedTurn, setAcknowledgedTurn] = useState(false)
+  const [transitionVariant, setTransitionVariant] = useState<TransitionVariant | null>(null)
+  const prevPhaseRef = useRef<GameState['phase'] | undefined>(undefined)
+  const clearTransition = useCallback(() => setTransitionVariant(null), [])
+
+  useEffect(() => {
+    const currentPhase = gameState?.phase
+    const prevPhase = prevPhaseRef.current
+    if (currentPhase && prevPhase && prevPhase !== currentPhase) {
+      if (currentPhase === 'FINAL_SWAP' && prevPhase === 'PLAYING') {
+        setTransitionVariant('FINAL_SWAP')
+      } else if (
+        currentPhase === 'FINAL_SHOWDOWN' &&
+        (prevPhase === 'PLAYING' || prevPhase === 'FINAL_SWAP')
+      ) {
+        setTransitionVariant('FINAL_SHOWDOWN')
+      }
+    }
+    prevPhaseRef.current = currentPhase
+  }, [gameState?.phase])
 
   // Collapse consecutive emoji logs (oldest-to-newest from groupConsecutiveLogs, reversed for main feed)
   const displayLogs = useMemo(
@@ -928,6 +948,20 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
 
       {/* Google Meet Floating Reactions Overlay */}
       <FloatingReactionsOverlay reactions={reactions} showSenderName={false} />
+
+      {/* Dramatic Phase Transition Overlay */}
+      {transitionVariant && gameState && (
+        <PhaseTransitionOverlay
+          key={transitionVariant}
+          variant={transitionVariant}
+          playerName={activeParticipant?.name}
+          playerAvatar={activeParticipant?.avatarEmoji}
+          showdownLimit={getEffectiveMaxSteals(gameState.settings, gameState.phase)}
+          showdownCount={gameState.turnState.showdownQueue?.length || 0}
+          soundEnabled={false}
+          onComplete={clearTransition}
+        />
+      )}
 
       {/* Leave Room Confirmation Dialog */}
       <Dialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>

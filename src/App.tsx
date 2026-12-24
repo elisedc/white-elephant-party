@@ -10,6 +10,7 @@ import { TurnStatusBanner } from '@/components/game/TurnStatusBanner'
 import { LiveStreamFeed } from '@/components/game/LiveStreamFeed'
 import { OpenGiftModal } from '@/components/game/OpenGiftModal'
 import { StealGiftModal } from '@/components/game/StealGiftModal'
+import { PhaseTransitionOverlay, TransitionVariant } from '@/components/game/PhaseTransitionOverlay'
 import { ParticipantsModal } from '@/components/game/ParticipantsModal'
 import { OpenedGiftsModal } from '@/components/game/OpenedGiftsModal'
 import { NextPlayerAnnounceModal } from '@/components/game/NextPlayerAnnounceModal'
@@ -177,6 +178,11 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
   const [announcedTurn, setAnnouncedTurn] = useState<number | null>(null)
   const [nextPlayerModalOpen, setNextPlayerModalOpen] = useState(false)
 
+  // Dramatic fullscreen transition overlay when entering FINAL_SWAP or FINAL_SHOWDOWN
+  const [transitionVariant, setTransitionVariant] = useState<TransitionVariant | null>(null)
+  const prevPhaseRef = useRef<GameState['phase'] | undefined>(undefined)
+  const clearTransition = useCallback(() => setTransitionVariant(null), [])
+
   // Google Meet style floating reactions for host screen
   const { reactions, triggerReaction } = useFloatingReactions()
 
@@ -302,6 +308,22 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
       setNextPlayerModalOpen(false)
     }
   }, [game?.phase, game?.turnState?.currentOrderNumber, game?.turnState?.isStealReaction, announcedTurn])
+
+  useEffect(() => {
+    const currentPhase = game?.phase
+    const prevPhase = prevPhaseRef.current
+    if (currentPhase && prevPhase && prevPhase !== currentPhase) {
+      if (currentPhase === 'FINAL_SWAP' && prevPhase === 'PLAYING') {
+        setTransitionVariant('FINAL_SWAP')
+      } else if (
+        currentPhase === 'FINAL_SHOWDOWN' &&
+        (prevPhase === 'PLAYING' || prevPhase === 'FINAL_SWAP')
+      ) {
+        setTransitionVariant('FINAL_SHOWDOWN')
+      }
+    }
+    prevPhaseRef.current = currentPhase
+  }, [game?.phase])
 
   if (isLoading || !game) {
     return (
@@ -529,6 +551,20 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
 
       {/* Google Meet Style Live Floating Reactions Overlay on Host Screen */}
       <FloatingReactionsOverlay reactions={reactions} showSenderName={true} />
+
+      {/* Dramatic Transition Overlay before FINAL_SWAP & FINAL_SHOWDOWN */}
+      {transitionVariant && (
+        <PhaseTransitionOverlay
+          key={transitionVariant}
+          variant={transitionVariant}
+          playerName={activeParticipant?.name}
+          playerAvatar={activeParticipant?.avatarEmoji}
+          showdownLimit={effectiveMaxSteals}
+          showdownCount={game.turnState.showdownQueue?.length || 0}
+          soundEnabled={soundEnabled}
+          onComplete={clearTransition}
+        />
+      )}
 
       {/* Host Exit Confirmation Dialog */}
       <Dialog open={hostExitConfirmOpen} onOpenChange={setHostExitConfirmOpen}>
