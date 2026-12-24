@@ -1081,9 +1081,7 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
                 }
 
                 return sorted.map((p) => {
-                  const isMe =
-                    p.id === myPlayer.id ||
-                    p.name.trim().toLowerCase() === myPlayer.name.trim().toLowerCase()
+                  const isMe = p.id === myPlayer.id
                   const isActive =
                     (gameState?.phase === 'PLAYING' ||
                       gameState?.phase === 'FINAL_SWAP' ||

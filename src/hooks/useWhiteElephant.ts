@@ -201,23 +201,29 @@ export function useWhiteElephant() {
     if (!currentGame || !name.trim()) return null
     const trimmed = name.trim()
 
-    // Check if participant with this ID or name already exists
-    const existingIndex = currentGame.participants.findIndex(
-      (p) => (customId && p.id === customId) || p.name.trim().toLowerCase() === trimmed.toLowerCase()
-    )
+    // Only treat as the same participant when reconnecting with the same unique customId;
+    // distinct players with identical names must remain separate participants.
+    const existingIndex = customId
+      ? currentGame.participants.findIndex((p) => p.id === customId)
+      : -1
+
+    const participantId =
+      existingIndex >= 0
+        ? currentGame.participants[existingIndex].id
+        : customId || `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
 
     let updatedParticipants: Participant[]
     if (existingIndex >= 0) {
       updatedParticipants = [...currentGame.participants]
       updatedParticipants[existingIndex] = {
         ...updatedParticipants[existingIndex],
-        id: customId || updatedParticipants[existingIndex].id,
+        name: trimmed,
         avatarEmoji: customAvatarEmoji || updatedParticipants[existingIndex].avatarEmoji,
         joinedVia,
       }
     } else {
       const newParticipant: Participant = {
-        id: customId || `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        id: participantId,
         name: trimmed,
         order: 0,
         avatarEmoji: customAvatarEmoji || AVATAR_EMOJIS[currentGame.participants.length % AVATAR_EMOJIS.length],
@@ -231,6 +237,7 @@ export function useWhiteElephant() {
       id: `join_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       timestamp: Date.now(),
       type: 'PLAYER_JOINED',
+      actorId: participantId,
       actorName: trimmed,
       actorAvatarEmoji: customAvatarEmoji,
       message: `${customAvatarEmoji || '🎄'} ${trimmed} 透過手機加入遊戲！`,

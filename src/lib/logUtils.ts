@@ -1,4 +1,4 @@
-import { ActionLog } from '@/types/game'
+import type { ActionLog } from '@/types/game'
 
 export interface GroupedLog extends ActionLog {
   emojis?: string[]
@@ -25,8 +25,9 @@ export function groupConsecutiveLogs(logs: ActionLog[]): GroupedLog[] {
       const isSameActor =
         prev &&
         prev.type === 'EMOJI_REACTION' &&
-        ((log.actorId && prev.actorId && log.actorId === prev.actorId) ||
-          (log.actorName && prev.actorName && log.actorName === prev.actorName))
+        (log.actorId && prev.actorId
+          ? log.actorId === prev.actorId
+          : Boolean(log.actorName && prev.actorName && log.actorName === prev.actorName))
 
       if (isSameActor) {
         const currentEmojis = prev.emojis || (prev.emoji ? [prev.emoji] : [])
