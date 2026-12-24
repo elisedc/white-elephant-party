@@ -66,8 +66,6 @@ export const FloatingReactionsOverlay: React.FC<FloatingReactionsOverlayProps> =
   reactions,
   showSenderName = true,
 }) => {
-  if (reactions.length === 0) return null
-
   return (
     <div
       className="fixed inset-0 pointer-events-none z-[9999] overflow-hidden"

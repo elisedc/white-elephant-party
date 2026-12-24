@@ -39,6 +39,7 @@
 @layer base {
   * {
     @apply border-border;
+    overflow-anchor: none;
   }
   ::selection {
     background-color: #cbd5e1;
@@ -47,6 +48,10 @@
   ::-moz-selection {
     background-color: #cbd5e1;
     color: #0f172a;
+  }
+  html,
+  body {
+    overflow-anchor: none;
   }
   body {
     @apply bg-background text-foreground font-sans;

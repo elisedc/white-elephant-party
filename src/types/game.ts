@@ -59,6 +59,7 @@ export interface ActionLog {
   giftTitle?: string
   message: string
   emoji?: string
+  emojis?: string[]
 }
 
 export interface TurnState {

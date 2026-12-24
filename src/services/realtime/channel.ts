@@ -87,6 +87,15 @@ export class RoomRealtimeBridge {
     }, 2000)
   }
 
+  private getMessageKey(message: RealtimeMessage): string {
+    if (message.type === 'SYNC_STATE' && message.payload?.gameState) {
+      const gs = message.payload.gameState
+      const latestLog = gs.logs?.[0]
+      return `SYNC_STATE_${message.timestamp}_${gs.id}_${gs.updatedAt || 0}_${gs.phase}_${gs.logs?.length || 0}_${latestLog?.id || ''}_${latestLog?.timestamp || 0}`
+    }
+    return `${message.type}_${message.timestamp}_${typeof message.payload === 'object' ? JSON.stringify(message.payload).slice(0, 80) : message.payload}`
+  }
+
   private handleIncoming(message: RealtimeMessage) {
     if (!message || !message.roomId) return
     if (message.roomId.trim().toUpperCase() !== this.roomId) {
@@ -95,7 +104,7 @@ export class RoomRealtimeBridge {
     }
 
     // Deduplicate messages across WebSocket and BroadcastChannel
-    const key = `${message.type}_${message.timestamp}_${typeof message.payload === 'object' ? JSON.stringify(message.payload).slice(0, 60) : message.payload}`
+    const key = this.getMessageKey(message)
     if (this.recentMessageKeys.has(key)) return
     this.recentMessageKeys.add(key)
 
@@ -135,7 +144,7 @@ export class RoomRealtimeBridge {
     }
 
     // Mark as seen locally to prevent duplicate feedback
-    const key = `${message.type}_${message.timestamp}_${typeof message.payload === 'object' ? JSON.stringify(message.payload).slice(0, 60) : message.payload}`
+    const key = this.getMessageKey(message)
     this.recentMessageKeys.add(key)
 
     const serialized = JSON.stringify(message)

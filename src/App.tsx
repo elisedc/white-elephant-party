@@ -63,15 +63,24 @@ function PlayerApp({
   useEffect(() => {
     let isCancelled = false
 
+    const applyIncomingState = (incoming: GameState) => {
+      if (incoming.isClosed) {
+        setIsRoomClosed(true)
+        setRoomClosedMessage('主辦人已離開或結束遊戲')
+        return
+      }
+      setGameState((prev) => {
+        if (prev && prev.id === incoming.id && (incoming.updatedAt || 0) < (prev.updatedAt || 0)) {
+          return prev
+        }
+        return incoming
+      })
+    }
+
     // 1. Listen for state sync from host via bridge
     const unsubscribe = bridge.subscribe((msg) => {
       if (msg.type === 'SYNC_STATE' && msg.payload?.gameState) {
-        if (msg.payload.gameState.isClosed) {
-          setIsRoomClosed(true)
-          setRoomClosedMessage('主辦人已離開或結束遊戲')
-        } else {
-          setGameState(msg.payload.gameState)
-        }
+        applyIncomingState(msg.payload.gameState)
       } else if (msg.type === 'ROOM_CLOSED') {
         setIsRoomClosed(true)
         setRoomClosedMessage(msg.payload?.message || '主辦人已結束此局遊戲')
@@ -82,13 +91,8 @@ function PlayerApp({
     fetch(`/api/room-state?room=${encodeURIComponent(roomId)}`)
       .then((res) => res.json())
       .then((data) => {
-        if (!isCancelled) {
-          if (data?.gameState?.isClosed) {
-            setIsRoomClosed(true)
-            setRoomClosedMessage('主辦人已離開或結束遊戲')
-          } else if (data?.gameState) {
-            setGameState(data.gameState)
-          }
+        if (!isCancelled && data?.gameState) {
+          applyIncomingState(data.gameState)
         }
       })
       .catch(() => {})
@@ -103,13 +107,8 @@ function PlayerApp({
       fetch(`/api/room-state?room=${encodeURIComponent(roomId)}`)
         .then((res) => res.json())
         .then((data) => {
-          if (!isCancelled) {
-            if (data?.gameState?.isClosed) {
-              setIsRoomClosed(true)
-              setRoomClosedMessage('主辦人已離開或結束遊戲')
-            } else if (data?.gameState) {
-              setGameState(data.gameState)
-            }
+          if (!isCancelled && data?.gameState) {
+            applyIncomingState(data.gameState)
           }
         })
         .catch(() => {})

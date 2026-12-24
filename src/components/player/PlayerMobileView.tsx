@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react'
-import { GameState, Participant, Gift, ActionLog } from '@/types/game'
+import React, { useState, useEffect, useMemo } from 'react'
+import { GameState, Participant, ActionLog } from '@/types/game'
 import { RoomRealtimeBridge } from '@/services/realtime/channel'
 import { RealtimeMessage } from '@/services/realtime/types'
 import { groupConsecutiveLogs } from '@/lib/logUtils'
@@ -143,22 +143,15 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
   const { reactions, triggerReaction } = useFloatingReactions()
 
   // Modal / Dialog state
-  const [showLogsDialog, setShowLogsDialog] = useState(false)
-  const [logsDialogTab, setLogsDialogTab] = useState<'logs' | 'players'>('logs')
-  const logsScrollRef = useRef<HTMLDivElement>(null)
+  const [showStatusDialog, setShowStatusDialog] = useState(false)
   const [acknowledgedTurn, setAcknowledgedTurn] = useState(false)
 
-  // Collapse consecutive emoji logs
+  // Collapse consecutive emoji logs (oldest-to-newest from groupConsecutiveLogs, reversed for main feed)
   const displayLogs = useMemo(
     () => groupConsecutiveLogs(gameState?.logs || []),
     [gameState?.logs]
   )
-
-  useEffect(() => {
-    if (showLogsDialog && logsDialogTab === 'logs' && logsScrollRef.current) {
-      logsScrollRef.current.scrollTop = logsScrollRef.current.scrollHeight
-    }
-  }, [showLogsDialog, logsDialogTab, displayLogs.length])
+  const newestFirstLogs = useMemo(() => [...displayLogs].reverse(), [displayLogs])
 
   const getLogIcon = (type: ActionLog['type']) => {
     switch (type) {
@@ -437,9 +430,7 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
   // VIEW 2: ACTIVE GAME COMPANION (After joining)
   // -------------------------------------------------------------
   return (
-    <div className="min-h-screen bg-[#faf7f2] flex flex-col justify-between relative overflow-hidden">
-      {/* Google Meet Floating Reactions Overlay */}
-      <FloatingReactionsOverlay reactions={reactions} showSenderName={false} />
+    <div className="min-h-screen bg-[#faf7f2] flex flex-col justify-between relative overflow-x-clip">
 
       {/* FULL SCREEN TURN TAKEOVER ALERT WHEN IT'S MY TURN */}
       {isMyTurn && !acknowledgedTurn && (
@@ -521,14 +512,11 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              setLogsDialogTab('logs')
-              setShowLogsDialog(true)
-            }}
+            onClick={() => setShowStatusDialog(true)}
             className="text-xs h-7 px-2.5 border-stone-200 text-stone-700 bg-white hover:bg-stone-50 rounded-lg shadow-2xs font-semibold flex items-center gap-1.5"
           >
-            <Radio className="w-3.5 h-3.5 text-rose-600 animate-pulse" />
-            <span>即時動態紀錄</span>
+            <GiftIcon className="w-3.5 h-3.5 text-rose-600" />
+            <span>目前戰況</span>
           </Button>
 
           <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" title="即時連線中" />
@@ -536,7 +524,10 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
       </header>
 
       {/* Main Body Content */}
-      <main className="flex-1 p-4 space-y-3 max-w-md w-full mx-auto pb-20">
+      <main
+        className="flex-1 p-4 space-y-3 max-w-md w-full mx-auto pb-20"
+        style={{ overflowAnchor: 'none' }}
+      >
         {/* WAITING FOR SYNC */}
         {!gameState && (
           <div className="bg-white p-6 rounded-3xl border border-stone-200 text-center space-y-3 shadow-xs">
@@ -740,124 +731,6 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
                   </div>
                 )
               })()}
-
-              {/* My Personal Status Card */}
-              <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-2xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-stone-800">
-                    你的狀態 ({myPlayer.name})
-                  </span>
-                  <span className="text-xs font-mono font-bold text-rose-600">
-                    第 {currentParticipant?.order || '-'} 棒
-                  </span>
-                </div>
-
-                <div className="p-3 rounded-xl bg-stone-50 border border-stone-200/80 text-xs">
-                  {myGift ? (
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <GiftIcon className="w-4 h-4 text-rose-600" />
-                        <div>
-                          <span className="font-bold text-stone-900">{myGift.title}</span>
-                          <p className="text-[10px] text-stone-500">
-                            {myGift.isFrozen
-                              ? '❄️ 已達到上限被冰凍保護'
-                              : `被搶過 ${myGift.stealCount}/${effectiveMaxSteals} 次`}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-stone-500 text-xs">
-                      {gameState.turnState.activeParticipantId === myPlayer.id
-                        ? '你的禮物剛剛被搶走了，請到大螢幕做出反擊決定！'
-                        : currentParticipant?.hasPlayed
-                        ? '你的禮物剛剛被搶走了，等待反擊！'
-                        : '你還沒有打開禮物！'}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Opened Gifts List - Displayed directly below Your Status without collapsing */}
-              <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-2xs space-y-2.5">
-                <div className="flex items-center justify-between pb-1.5 border-b border-stone-100">
-                  <div className="flex items-center gap-1.5">
-                    <GiftIcon className="w-3.5 h-3.5 text-rose-600" />
-                    <span className="text-xs font-bold text-stone-900">
-                      已開禮物清單
-                    </span>
-                  </div>
-                  <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                    已開 {gameState.gifts.length} 份
-                  </span>
-                </div>
-
-                {gameState.gifts.length === 0 ? (
-                  <div className="text-center py-4 text-xs text-stone-400">
-                    目前場上尚未有拆開的禮物
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {gameState.gifts.map((gift) => {
-                      const owner = gameState.participants.find((p) => p.id === gift.currentOwnerId)
-                      const isMyGift = gift.currentOwnerId === myPlayer.id
-                      const isDisplaced = gameState.turnState.displacedGiftId === gift.id
-
-                      return (
-                        <div
-                          key={gift.id}
-                          className={`flex items-center justify-between p-2.5 rounded-xl border text-xs transition-all ${isMyGift
-                            ? 'bg-rose-50/70 border-rose-200 ring-1 ring-rose-200'
-                            : isDisplaced
-                              ? 'bg-amber-50/70 border-amber-200'
-                              : 'bg-stone-50 border-stone-200/80'
-                            }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-lg shrink-0">
-                              {gift.isFrozen ? '❄️' : '🎁'}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5">
-                                <span className="font-bold text-stone-900 truncate">
-                                  {gift.title}
-                                </span>
-                                {isMyGift && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-600 text-white shrink-0">
-                                    你的
-                                  </span>
-                                )}
-                                {isDisplaced && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white shrink-0">
-                                    待認領
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[10px] text-stone-500 truncate">
-                                {isDisplaced
-                                  ? '目前狀態：等待認領中'
-                                  : `目前持有者：${owner?.avatarEmoji || '👤'} ${owner?.name || '無'}`}
-                              </p>
-                            </div>
-                          </div>
-
-                          <span
-                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${gift.isFrozen
-                              ? 'bg-cyan-100 text-cyan-800 border border-cyan-200'
-                              : gift.stealCount > 0
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-stone-200/70 text-stone-600'
-                              }`}
-                          >
-                            {gift.isFrozen ? '❄️ 冰凍' : `搶過 ${gift.stealCount}/${effectiveMaxSteals} 次`}
-                          </span>
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
             </>
           )
         })()}
@@ -875,6 +748,92 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
             {myGift && (
               <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 font-bold text-stone-900 text-base">
                 🎁 {myGift.title}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* LIVE ACTIVITY FEED (Displayed directly on player main page) */}
+        {gameState && (
+          <div className="bg-white p-4 rounded-2xl border border-stone-200 shadow-2xs space-y-2.5">
+            <div className="flex items-center justify-between pb-1.5 border-b border-stone-100">
+              <div className="flex items-center gap-1.5">
+                <Radio className="w-3.5 h-3.5 text-rose-600 animate-pulse" />
+                <span className="text-xs font-bold text-stone-900">
+                  即時動態紀錄
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">
+                {newestFirstLogs.length} 則
+              </span>
+            </div>
+
+            {newestFirstLogs.length === 0 ? (
+              <div className="text-center py-6 text-xs text-stone-400">
+                目前尚無動態紀錄，等待大家開始互動！
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {newestFirstLogs.map((log) => {
+                  const isSteal = log.type === 'STEAL_GIFT'
+                  const isFreeze = log.type === 'FREEZE_GIFT'
+                  const isOpen = log.type === 'OPEN_GIFT'
+                  const isShowdown = log.type === 'FINAL_SHOWDOWN'
+                  const isChat = log.type === 'CHAT_MESSAGE'
+                  const isEmoji = log.type === 'EMOJI_REACTION'
+                  const displayEmojis = log.emojis || (log.emoji ? [log.emoji] : [])
+
+                  return (
+                    <div
+                      key={log.id}
+                      className={`p-2.5 rounded-2xl border text-xs transition-all ${
+                        isChat
+                          ? 'border-sky-200 bg-sky-50/70 text-sky-950'
+                          : isEmoji
+                          ? 'border-amber-200 bg-amber-50/60 text-amber-950'
+                          : isShowdown
+                          ? 'border-purple-200 bg-purple-50/70 text-purple-950'
+                          : isFreeze
+                          ? 'border-cyan-200 bg-cyan-50/70 text-cyan-950'
+                          : isSteal
+                          ? 'border-amber-200 bg-amber-50/70 text-amber-950'
+                          : isOpen
+                          ? 'border-rose-200 bg-rose-50/50 text-rose-950'
+                          : 'border-stone-200/80 bg-stone-50/60 text-stone-800'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <span className="inline-flex items-center gap-1 font-bold text-[11px] truncate">
+                          {getLogIcon(log.type)}
+                          <span className="truncate">
+                            {log.actorAvatarEmoji ? `${log.actorAvatarEmoji} ` : ''}
+                            {log.actorName}
+                          </span>
+                        </span>
+                        <span className="text-[10px] text-stone-400 font-mono shrink-0">
+                          {formatTime(log.timestamp)}
+                        </span>
+                      </div>
+                      {isEmoji ? (
+                        <div className="pl-4 py-0.5 flex items-center gap-1.5 flex-wrap">
+                          {displayEmojis.map((e, idx) => (
+                            <span
+                              key={idx}
+                              className="text-2xl inline-block animate-bounce"
+                              style={{ animationDelay: `${idx * 100}ms` }}
+                            >
+                              {e}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="leading-snug text-stone-700 pl-4 font-normal">
+                          {log.message}
+                        </p>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>
@@ -898,6 +857,9 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
           ))}
         </div>
       </footer>
+
+      {/* Google Meet Floating Reactions Overlay */}
+      <FloatingReactionsOverlay reactions={reactions} showSenderName={false} />
 
       {/* Leave Room Confirmation Dialog */}
       <Dialog open={showLeaveDialog} onOpenChange={setShowLeaveDialog}>
@@ -946,168 +908,130 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
       {/* Room Closed / Host Ended Game Dialog */}
       {renderRoomClosedDialog()}
 
-      {/* Logs & Participants Dialog */}
-      <Dialog open={showLogsDialog} onOpenChange={setShowLogsDialog}>
+      {/* Unified Status & Participants Dialog */}
+      <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
         <DialogContent className="max-w-xs sm:max-w-sm p-4 sm:p-5 bg-white border-stone-200 rounded-3xl text-stone-900 max-h-[85vh] flex flex-col">
-          <DialogHeader className="text-left pb-2 border-b border-stone-100 shrink-0">
-            <div className="flex items-center gap-2">
+          <DialogHeader className="text-left pb-2.5 border-b border-stone-100 shrink-0">
+            <div className="flex items-center justify-between gap-2 pr-6">
               <div className="flex items-center gap-2">
-                <Radio className="w-4 h-4 text-rose-600 animate-pulse" />
+                <GiftIcon className="w-4 h-4 text-rose-600" />
                 <DialogTitle className="text-base font-extrabold text-stone-900">
-                  即時動態紀錄
+                  目前戰況
                 </DialogTitle>
               </div>
-              <span className="text-[11px] font-mono text-stone-500 bg-stone-100 px-2 py-0.5 rounded-full">
-                {displayLogs.length} 則
+              <span className="text-[11px] font-mono font-bold text-stone-600 bg-stone-100 px-2 py-0.5 rounded-full">
+                {gameState?.participants.length || 0} 人
+                {gameState && gameState.gifts.length > 0
+                  ? ` • 已開 ${gameState.gifts.length} 份`
+                  : ''}
               </span>
             </div>
             <DialogDescription className="text-xs text-stone-500 pt-0.5">
-              現場即時進度與玩家互動快訊
+              所有玩家的棒次與目前手上的禮物一覽
             </DialogDescription>
-
-            {/* Segment switch */}
-            <div className="flex rounded-xl bg-stone-100 p-1 mt-2 text-xs font-semibold">
-              <button
-                type="button"
-                onClick={() => setLogsDialogTab('logs')}
-                className={`flex-1 py-1 rounded-lg transition-all text-center ${logsDialogTab === 'logs'
-                    ? 'bg-white text-stone-900 shadow-2xs font-bold'
-                    : 'text-stone-500 hover:text-stone-800'
-                  }`}
-              >
-                即時動態
-              </button>
-              <button
-                type="button"
-                onClick={() => setLogsDialogTab('players')}
-                className={`flex-1 py-1 rounded-lg transition-all text-center ${logsDialogTab === 'players'
-                    ? 'bg-white text-stone-900 shadow-2xs font-bold'
-                    : 'text-stone-500 hover:text-stone-800'
-                  }`}
-              >
-                玩家名單 ({gameState?.participants.length || 0})
-              </button>
-            </div>
           </DialogHeader>
 
-          {logsDialogTab === 'logs' ? (
-            <div
-              ref={logsScrollRef}
-              className="flex-1 overflow-y-auto space-y-2 py-2 pr-1 scroll-smooth"
-            >
-              {displayLogs.length === 0 ? (
-                <div className="text-center py-8 text-xs text-stone-400">
-                  目前尚無動態紀錄，等待大家開始互動！
-                </div>
-              ) : (
-                displayLogs.map((log) => {
-                  const isSteal = log.type === 'STEAL_GIFT'
-                  const isFreeze = log.type === 'FREEZE_GIFT'
-                  const isOpen = log.type === 'OPEN_GIFT'
-                  const isShowdown = log.type === 'FINAL_SHOWDOWN'
-                  const isChat = log.type === 'CHAT_MESSAGE'
-                  const isEmoji = log.type === 'EMOJI_REACTION'
-                  const displayEmojis = log.emojis || (log.emoji ? [log.emoji] : [])
+          <div className="flex-1 overflow-y-auto space-y-2 py-2 pr-1">
+            {(() => {
+              const participants = gameState?.participants || []
+              const gifts = gameState?.gifts || []
+              const effectiveMaxSteals = gameState
+                ? getEffectiveMaxSteals(gameState.settings, gameState.phase)
+                : 3
+              const displacedGift = gameState?.turnState.displacedGiftId
+                ? gifts.find((g) => g.id === gameState.turnState.displacedGiftId)
+                : undefined
 
-                  return (
-                    <div
-                      key={log.id}
-                      className={`p-2.5 rounded-2xl border text-xs transition-all ${isChat
-                          ? 'border-sky-200 bg-sky-50/70 text-sky-950'
-                          : isEmoji
-                            ? 'border-amber-200 bg-amber-50/60 text-amber-950'
-                            : isShowdown
-                              ? 'border-purple-200 bg-purple-50/70 text-purple-950'
-                              : isFreeze
-                                ? 'border-cyan-200 bg-cyan-50/70 text-cyan-950'
-                                : isSteal
-                                  ? 'border-amber-200 bg-amber-50/70 text-amber-950'
-                                  : isOpen
-                                    ? 'border-rose-200 bg-rose-50/50 text-rose-950'
-                                    : 'border-stone-200/80 bg-stone-50/60 text-stone-800'
-                        }`}
-                    >
-                      <div className="flex items-center justify-between gap-1 mb-1">
-                        <span className="inline-flex items-center gap-1 font-bold text-[11px] truncate">
-                          {getLogIcon(log.type)}
-                          <span className="truncate">
-                            {log.actorAvatarEmoji ? `${log.actorAvatarEmoji} ` : ''}
-                            {log.actorName}
+              const sorted = [...participants].sort((a, b) => {
+                if (a.order && b.order) return a.order - b.order
+                if (a.order) return -1
+                if (b.order) return 1
+                return 0
+              })
+
+              if (sorted.length === 0) {
+                return (
+                  <div className="text-center py-6 text-xs text-stone-400">
+                    目前尚未有玩家入座
+                  </div>
+                )
+              }
+
+              return (
+                <>
+                  {displacedGift && (
+                    <div className="p-2.5 rounded-2xl border border-amber-200 bg-amber-50/80 text-xs flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-base shrink-0">🎁</span>
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold text-amber-800 block">
+                            場上待認領禮物
                           </span>
-                        </span>
-                        <span className="text-[10px] text-stone-400 font-mono shrink-0">
-                          {formatTime(log.timestamp)}
-                        </span>
-                      </div>
-                      {isEmoji ? (
-                        <div className="pl-4 py-0.5 flex items-center gap-1.5 flex-wrap">
-                          {displayEmojis.map((e, idx) => (
-                            <span
-                              key={idx}
-                              className="text-2xl inline-block animate-bounce"
-                              style={{ animationDelay: `${idx * 100}ms` }}
-                            >
-                              {e}
-                            </span>
-                          ))}
+                          <span className="font-bold text-stone-900 truncate block">
+                            {displacedGift.title}
+                          </span>
                         </div>
-                      ) : (
-                        <p className="leading-snug text-stone-700 pl-4 font-normal">
-                          {log.message}
-                        </p>
-                      )}
+                      </div>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                        搶過 {displacedGift.stealCount}/{effectiveMaxSteals} 次
+                      </span>
                     </div>
-                  )
-                })
-              )}
-            </div>
-          ) : (
-            <div className="flex-1 overflow-y-auto space-y-2 py-2 pr-1">
-              {(() => {
-                const participants = gameState?.participants || []
-                const sorted = [...participants].sort((a, b) => {
-                  if (a.order && b.order) return a.order - b.order
-                  if (a.order) return -1
-                  if (b.order) return 1
-                  return 0
-                })
+                  )}
 
-                if (sorted.length === 0) {
-                  return (
-                    <div className="text-center py-6 text-xs text-stone-400">
-                      目前尚未有玩家入座
-                    </div>
-                  )
-                }
+                  {sorted.map((p) => {
+                    const isMe = p.id === myPlayer.id
+                    const isActive =
+                      (gameState?.phase === 'PLAYING' ||
+                        gameState?.phase === 'FINAL_SWAP' ||
+                        gameState?.phase === 'FINAL_SHOWDOWN') &&
+                      gameState?.turnState.activeParticipantId === p.id
+                    const gift = gifts.find(
+                      (g) => g.currentOwnerId === p.id || (p.giftId && g.id === p.giftId)
+                    )
 
-                return sorted.map((p) => {
-                  const isMe = p.id === myPlayer.id
-                  const isActive =
-                    (gameState?.phase === 'PLAYING' ||
-                      gameState?.phase === 'FINAL_SWAP' ||
-                      gameState?.phase === 'FINAL_SHOWDOWN') &&
-                    gameState?.turnState.activeParticipantId === p.id
-
-                  return (
-                    <div
-                      key={p.id}
-                      className={`flex items-center justify-between p-2.5 rounded-2xl border text-xs transition-all ${isMe
-                          ? 'bg-rose-50/90 border-rose-300 ring-2 ring-rose-500/25 shadow-xs'
-                          : isActive
+                    return (
+                      <div
+                        key={p.id}
+                        className={`p-2.5 rounded-2xl border text-xs transition-all space-y-1.5 ${
+                          isMe
+                            ? 'bg-rose-50/90 border-rose-300 ring-2 ring-rose-500/25 shadow-xs'
+                            : isActive
                             ? 'bg-amber-50/80 border-amber-300'
                             : 'bg-stone-50 border-stone-200'
                         }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-xl shrink-0">{p.avatarEmoji || '🎅'}</span>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono shrink-0">
+                              {p.order > 0 ? (
+                                <span
+                                  className={`inline-block font-extrabold px-2 py-0.5 rounded-lg text-[11px] ${
+                                    isMe
+                                      ? 'bg-rose-600 text-white shadow-2xs'
+                                      : isActive
+                                      ? 'bg-amber-500 text-white'
+                                      : 'bg-white border border-stone-200 text-stone-700'
+                                  }`}
+                                >
+                                  #{p.order}
+                                </span>
+                              ) : (
+                                <span className="inline-block text-[10px] text-stone-400 bg-white border border-stone-200 px-1.5 py-0.5 rounded-lg">
+                                  待抽
+                                </span>
+                              )}
+                            </span>
+
+                            <span className="text-lg shrink-0">{p.avatarEmoji || '🎅'}</span>
+
                             <span
-                              className={`font-bold truncate ${isMe ? 'text-rose-900 font-extrabold' : 'text-stone-900'
-                                }`}
+                              className={`font-bold truncate ${
+                                isMe ? 'text-rose-900 font-extrabold' : 'text-stone-900'
+                              }`}
                             >
                               {p.name}
                             </span>
+
                             {isMe && (
                               <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-rose-600 text-white shrink-0">
                                 你
@@ -1119,34 +1043,49 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
                               </span>
                             )}
                           </div>
-                          {p.joinedVia === 'online' ? (
-                            <span className="text-[10px] text-stone-400">手機連線</span>
-                          ) : null}
+                        </div>
+
+                        {/* Player's current gift status */}
+                        <div className="flex items-center justify-between gap-2 pl-1">
+                          {gift ? (
+                            <>
+                              <span className="flex items-center gap-1.5 font-medium text-stone-800 min-w-0">
+                                <span className="shrink-0">{gift.isFrozen ? '❄️' : '🎁'}</span>
+                                <span className="truncate">{gift.title}</span>
+                              </span>
+                              <span
+                                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                                  gift.isFrozen
+                                    ? 'bg-cyan-100 text-cyan-800 border border-cyan-200'
+                                    : gift.stealCount > 0
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                }`}
+                              >
+                                {gift.isFrozen
+                                  ? '已冰凍'
+                                  : gift.stealCount > 0
+                                  ? `搶過 ${gift.stealCount}/${effectiveMaxSteals} 次`
+                                  : '沒被搶過'}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-stone-400">
+                              {isActive && gameState?.turnState.isStealReaction
+                                ? '禮物被搶，反擊決定中'
+                                : p.hasPlayed
+                                ? '被搶待反擊'
+                                : '尚未拆禮物'}
+                            </span>
+                          )}
                         </div>
                       </div>
-
-                      <div className="text-right shrink-0 font-mono">
-                        {p.order > 0 ? (
-                          <span
-                            className={`inline-block font-extrabold px-2.5 py-1 rounded-xl text-xs ${isMe
-                                ? 'bg-rose-600 text-white shadow-2xs'
-                                : 'bg-white border border-stone-200 text-stone-800'
-                              }`}
-                          >
-                            第 {p.order} 棒
-                          </span>
-                        ) : (
-                          <span className="text-[10px] text-stone-400 px-2 py-1">
-                            待抽籤
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )
-                })
-              })()}
-            </div>
-          )}
+                    )
+                  })}
+                </>
+              )
+            })()}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

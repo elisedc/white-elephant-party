@@ -8,6 +8,7 @@ import {
 } from '@/types/game'
 import { storage } from '@/services/storage'
 import { sounds } from '@/lib/sound'
+import { appendLiveLog } from '@/lib/logUtils'
 import {
   applyFinalShowdownAction,
   enterFinalShowdownOrFinish,
@@ -74,11 +75,15 @@ export function useWhiteElephant() {
 
   // Auto-save on state change
   const saveState = useCallback(async (nextState: GameState) => {
-    stateRef.current = nextState
-    setGame(nextState)
+    const stampedState: GameState = {
+      ...nextState,
+      updatedAt: Date.now(),
+    }
+    stateRef.current = stampedState
+    setGame(stampedState)
     try {
-      await storage.saveGame(nextState)
-      await storage.setActiveGameId(nextState.id)
+      await storage.saveGame(stampedState)
+      await storage.setActiveGameId(stampedState.id)
     } catch (err) {
       console.error('Failed to auto-save game:', err)
     }
@@ -253,7 +258,7 @@ export function useWhiteElephant() {
       ...currentGame,
       participants: updatedParticipants,
       unopenedGiftsCount: updatedParticipants.length,
-      logs: existingIndex >= 0 ? currentGame.logs : [joinLog, ...currentGame.logs].slice(0, 80),
+      logs: existingIndex >= 0 ? currentGame.logs : appendLiveLog(currentGame.logs, joinLog),
       historyStack: pushHistorySnapshot(currentGame),
     }
     await saveState(updated)
@@ -310,7 +315,7 @@ export function useWhiteElephant() {
       ...currentGame,
       participants: updatedParticipants,
       unopenedGiftsCount: updatedParticipants.length,
-      logs: leaveLog ? [leaveLog, ...currentGame.logs].slice(0, 80) : currentGame.logs,
+      logs: leaveLog ? appendLiveLog(currentGame.logs, leaveLog) : currentGame.logs,
       historyStack: pushHistorySnapshot(currentGame),
     }
     await saveState(updated)
@@ -1039,7 +1044,7 @@ export function useWhiteElephant() {
     if (!currentGame) return
     const updated: GameState = {
       ...currentGame,
-      logs: [log, ...currentGame.logs].slice(0, 80),
+      logs: appendLiveLog(currentGame.logs, log),
     }
     await saveState(updated)
   }, [saveState])
