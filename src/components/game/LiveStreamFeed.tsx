@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useMemo } from 'react'
+import React, { useMemo } from 'react'
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
 import { ActionLog } from '@/types/game'
 import { groupConsecutiveLogs } from '@/lib/logUtils'
@@ -9,16 +9,8 @@ interface LiveStreamFeedProps {
 }
 
 export const LiveStreamFeed: React.FC<LiveStreamFeedProps> = ({ logs }) => {
-  const scrollRef = useRef<HTMLDivElement>(null)
-
-  // Collapse consecutive emoji logs from the same person
-  const displayLogs = useMemo(() => groupConsecutiveLogs(logs), [logs])
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
-    }
-  }, [displayLogs.length])
+  // Collapse consecutive emoji logs and display newest first to match mobile view
+  const newestFirstLogs = useMemo(() => [...groupConsecutiveLogs(logs)].reverse(), [logs])
 
   const getLogIcon = (type: ActionLog['type']) => {
     switch (type) {
@@ -67,22 +59,19 @@ export const LiveStreamFeed: React.FC<LiveStreamFeedProps> = ({ logs }) => {
             </CardTitle>
           </div>
           <span className="text-[11px] font-mono text-stone-400">
-            {logs.length} 則快訊
+            {newestFirstLogs.length} 則快訊
           </span>
         </div>
       </CardHeader>
 
       {/* Chat Messages Body */}
-      <CardContent
-        ref={scrollRef}
-        className="p-3.5 flex-1 min-h-0 overflow-y-auto space-y-2.5 scroll-smooth"
-      >
-        {displayLogs.length === 0 ? (
+      <CardContent className="p-3.5 flex-1 min-h-0 overflow-y-auto space-y-2.5">
+        {newestFirstLogs.length === 0 ? (
           <div className="h-full flex items-center justify-center text-xs text-stone-400 py-12">
             等待第一位玩家行動中...
           </div>
         ) : (
-          displayLogs.map((log) => {
+          newestFirstLogs.map((log) => {
             const isSteal = log.type === 'STEAL_GIFT'
             const isFreeze = log.type === 'FREEZE_GIFT'
             const isOpen = log.type === 'OPEN_GIFT'
