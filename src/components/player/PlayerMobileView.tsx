@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { GameState, Participant, ActionLog } from '@/types/game'
 import { RoomRealtimeBridge } from '@/services/realtime/channel'
 import { RealtimeMessage } from '@/services/realtime/types'
@@ -267,20 +267,70 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
   }
 
   // Send quick emoji reaction with Google Meet floating animation
-  const handleSendEmoji = (emoji: string, btnIndex?: number) => {
-    if (!myPlayer) return
+  const handleSendEmoji = useCallback(
+    (emoji: string, btnIndex?: number) => {
+      if (!myPlayer) return
 
-    bridge.send('EMOJI_REACTION', {
-      senderId: myPlayer.id,
-      senderName: myPlayer.name,
-      avatarEmoji: myPlayer.avatarEmoji || '🎅',
-      emoji,
-      timestamp: Date.now(),
-    })
+      bridge.send('EMOJI_REACTION', {
+        senderId: myPlayer.id,
+        senderName: myPlayer.name,
+        avatarEmoji: myPlayer.avatarEmoji || '🎅',
+        emoji,
+        timestamp: Date.now(),
+      })
 
-    // Local Google Meet style floating emoji right above the tapped button
-    const preferredX = btnIndex !== undefined ? 14 + btnIndex * 14.5 : 50
-    triggerReaction(emoji, myPlayer.name, myPlayer.avatarEmoji, preferredX)
+      // Local Google Meet style floating emoji right above the tapped button
+      const preferredX = btnIndex !== undefined ? 14 + btnIndex * 14.5 : 50
+      triggerReaction(emoji, myPlayer.name, myPlayer.avatarEmoji, preferredX)
+    },
+    [bridge, myPlayer, triggerReaction]
+  )
+
+  // Press-and-hold rapid-fire emoji reaction support
+  const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [holdingEmoji, setHoldingEmoji] = useState<string | null>(null)
+
+  const stopEmojiHold = useCallback(() => {
+    if (holdTimeoutRef.current) {
+      clearTimeout(holdTimeoutRef.current)
+      holdTimeoutRef.current = null
+    }
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current)
+      holdIntervalRef.current = null
+    }
+    setHoldingEmoji(null)
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener('pointerup', stopEmojiHold)
+    window.addEventListener('pointercancel', stopEmojiHold)
+    window.addEventListener('blur', stopEmojiHold)
+    return () => {
+      stopEmojiHold()
+      window.removeEventListener('pointerup', stopEmojiHold)
+      window.removeEventListener('pointercancel', stopEmojiHold)
+      window.removeEventListener('blur', stopEmojiHold)
+    }
+  }, [stopEmojiHold])
+
+  const startEmojiHold = (
+    e: React.PointerEvent<HTMLButtonElement>,
+    emoji: string,
+    btnIndex: number
+  ) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    e.preventDefault()
+    stopEmojiHold()
+    setHoldingEmoji(emoji)
+    handleSendEmoji(emoji, btnIndex)
+
+    holdTimeoutRef.current = setTimeout(() => {
+      holdIntervalRef.current = setInterval(() => {
+        handleSendEmoji(emoji, btnIndex)
+      }, 130)
+    }, 220)
   }
 
   const renderRoomClosedDialog = () => (
@@ -841,7 +891,10 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
       </main>
 
       {/* Bottom Interaction Bar (Emoji Reactions) */}
-      <footer className="shrink-0 z-30 w-full bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2.5 max-w-md mx-auto">
+      <footer
+        className="shrink-0 z-30 w-full bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 pt-2.5 max-w-md mx-auto"
+        style={{ paddingBottom: 'max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem))' }}
+      >
         {/* Quick Emoji Reaction Buttons */}
         <div className="flex items-center justify-around gap-2">
           {QUICK_EMOJIS.map((emoji, idx) => (
@@ -849,9 +902,23 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
               key={emoji}
               type="button"
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => handleSendEmoji(emoji, idx)}
-              className="h-11 flex-1 rounded-2xl bg-stone-100/90 hover:bg-stone-200/90 active:scale-90 text-2xl flex items-center justify-center transition-transform shadow-2xs"
-              title={`發送 ${emoji}`}
+              onPointerDown={(e) => startEmojiHold(e, emoji, idx)}
+              onPointerUp={stopEmojiHold}
+              onPointerLeave={stopEmojiHold}
+              onPointerCancel={stopEmojiHold}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={(e) => {
+                // Keep keyboard Enter/Space working; pointer taps already fire on pointerdown
+                if (e.detail === 0) {
+                  handleSendEmoji(emoji, idx)
+                }
+              }}
+              className={`h-11 flex-1 rounded-2xl text-2xl flex items-center justify-center transition-transform shadow-2xs select-none touch-manipulation ${
+                holdingEmoji === emoji
+                  ? 'bg-rose-100 scale-90 ring-2 ring-rose-300'
+                  : 'bg-stone-100/90 hover:bg-stone-200/90 active:scale-90'
+              }`}
+              title={`點擊或長按連發 ${emoji}`}
             >
               {emoji}
             </button>

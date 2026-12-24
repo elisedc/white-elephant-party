@@ -233,10 +233,12 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
     }
   }, [bridge])
 
-  // Sync state broadcast whenever game updates
+  const toSyncPayload = (g: GameState) => ({ gameState: { ...g, historyStack: [] } })
+
+  // Sync state broadcast whenever game updates (omit host-only historyStack to keep payloads small)
   useEffect(() => {
     if (bridge && game) {
-      bridge.send('SYNC_STATE', { gameState: game })
+      bridge.send('SYNC_STATE', toSyncPayload(game))
     }
   }, [bridge, game])
 
@@ -253,18 +255,18 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
         if (currentGame.phase === 'SETUP') {
           const updated = await addParticipant(name, avatarEmoji, 'online', false, id)
           if (updated) {
-            bridge.send('SYNC_STATE', { gameState: updated })
+            bridge.send('SYNC_STATE', toSyncPayload(updated))
           }
         } else {
           // If already in PLAYING or later phase, still sync state so player companion has current view
-          bridge.send('SYNC_STATE', { gameState: currentGame })
+          bridge.send('SYNC_STATE', toSyncPayload(currentGame))
         }
       } else if (msg.type === 'PLAYER_LEAVE') {
         const { id } = msg.payload
         if (currentGame.phase === 'SETUP') {
           const updated = await removeParticipant(id)
           if (updated) {
-            bridge.send('SYNC_STATE', { gameState: updated })
+            bridge.send('SYNC_STATE', toSyncPayload(updated))
           }
         }
       } else if (msg.type === 'EMOJI_REACTION') {
@@ -282,7 +284,7 @@ function HostApp({ onBackToLanding }: { onBackToLanding?: () => void }) {
         })
       } else if (msg.type === 'REQUEST_SYNC') {
         const latest = gameRef.current || currentGame
-        bridge.send('SYNC_STATE', { gameState: latest })
+        bridge.send('SYNC_STATE', toSyncPayload(latest))
       }
     })
 

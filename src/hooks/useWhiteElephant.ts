@@ -34,6 +34,8 @@ export function useWhiteElephant() {
   const [snowEnabled, setSnowEnabled] = useState(true)
   const stateRef = useRef(game)
   stateRef.current = game
+  const pendingLiveLogsRef = useRef<ActionLog[]>([])
+  const liveLogFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Load initial active game or create a blank draft
   useEffect(() => {
@@ -73,10 +75,24 @@ export function useWhiteElephant() {
     init()
   }, [])
 
-  // Auto-save on state change
+  // Auto-save on state change (folds any queued live emoji logs so bursts never overwrite actions)
   const saveState = useCallback(async (nextState: GameState) => {
+    if (liveLogFlushTimerRef.current) {
+      clearTimeout(liveLogFlushTimerRef.current)
+      liveLogFlushTimerRef.current = null
+    }
+    let mergedLogs = nextState.logs
+    if (pendingLiveLogsRef.current.length > 0) {
+      const pending = pendingLiveLogsRef.current
+      pendingLiveLogsRef.current = []
+      for (const pendingLog of pending) {
+        mergedLogs = appendLiveLog(mergedLogs, pendingLog)
+      }
+    }
+
     const stampedState: GameState = {
       ...nextState,
+      logs: mergedLogs,
       updatedAt: Date.now(),
     }
     stateRef.current = stampedState
@@ -1038,16 +1054,36 @@ export function useWhiteElephant() {
     }
   }, [saveState])
 
-  // Add live chat or emoji log from realtime player
+  // Add live chat or emoji log from realtime player (batched for emoji bursts)
   const addLiveLog = useCallback(async (log: ActionLog) => {
     const currentGame = stateRef.current
     if (!currentGame) return
-    const updated: GameState = {
-      ...currentGame,
-      logs: appendLiveLog(currentGame.logs, log),
+
+    pendingLiveLogsRef.current.push(log)
+
+    if (log.type !== 'EMOJI_REACTION') {
+      await saveState(currentGame)
+      return
     }
-    await saveState(updated)
+
+    if (!liveLogFlushTimerRef.current) {
+      liveLogFlushTimerRef.current = setTimeout(() => {
+        liveLogFlushTimerRef.current = null
+        const latest = stateRef.current
+        if (latest && pendingLiveLogsRef.current.length > 0) {
+          void saveState(latest)
+        }
+      }, 250)
+    }
   }, [saveState])
+
+  useEffect(() => {
+    return () => {
+      if (liveLogFlushTimerRef.current) {
+        clearTimeout(liveLogFlushTimerRef.current)
+      }
+    }
+  }, [])
 
   return {
     game,
