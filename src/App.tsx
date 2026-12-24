@@ -800,7 +800,7 @@ export function App() {
   // Initial view:
   // - If role=player in URL -> direct to player companion
   // - If role=host in URL -> direct to host dashboard
-  // - Otherwise -> initial landing screen (enter 7-character code or start new game)
+  // - Otherwise -> initial landing screen (enter 5-digit code or start new game)
   const [currentView, setCurrentView] = useState<'landing' | 'player' | 'host'>(() => {
     if (roleParam === 'player') return 'player'
     if (roleParam === 'host') return 'host'
@@ -812,7 +812,7 @@ export function App() {
     return ''
   })
 
-  // Handle joining a party with 7-char code from landing screen
+  // Handle joining a party with 5-digit code from landing screen
   const handleJoinParty = (code: string) => {
     const cleaned = code.trim().toUpperCase()
     setActiveRoomId(cleaned)

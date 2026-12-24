@@ -18,8 +18,8 @@ export const LandingJoinScreen: React.FC<LandingJoinScreenProps> = ({
   const [errorMsg, setErrorMsg] = useState('')
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    // Sanitize input to uppercase alphanumeric, max 7 chars
-    const cleaned = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7)
+    // Sanitize input to numeric digits only, max 5 digits
+    const cleaned = e.target.value.replace(/\D/g, '').slice(0, 5)
     setCode(cleaned)
     if (errorMsg) setErrorMsg('')
   }
@@ -27,8 +27,8 @@ export const LandingJoinScreen: React.FC<LandingJoinScreenProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = code.trim()
-    if (trimmed.length !== 7) {
-      setErrorMsg('請輸入完整的 7 位數派對代號')
+    if (trimmed.length !== 5) {
+      setErrorMsg('請輸入完整的 5 位數字派對代碼')
       return
     }
     onJoinParty(trimmed)
@@ -60,7 +60,7 @@ export const LandingJoinScreen: React.FC<LandingJoinScreenProps> = ({
                 輸入派對代碼
               </h1>
               <p className="text-xs sm:text-sm text-stone-500 max-w-xs mx-auto leading-relaxed">
-                輸入主持人螢幕上顯示的 7 位代碼，立即透過手機加入現場交換禮物！
+                輸入主持人螢幕上顯示的 5 位數字代碼，立即透過手機加入現場交換禮物！
               </p>
             </div>
 
@@ -70,15 +70,17 @@ export const LandingJoinScreen: React.FC<LandingJoinScreenProps> = ({
                 <div className="relative">
                   <Input
                     type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     value={code}
                     onChange={handleInputChange}
-                    maxLength={7}
+                    maxLength={5}
                     autoFocus
-                    className="h-14 text-center font-mono text-2xl font-bold tracking-[0.25em] uppercase border-stone-300 rounded-xl bg-stone-50/70 focus:bg-white focus:border-rose-500 focus:ring-rose-500 shadow-inner"
+                    className="h-14 text-center font-mono text-2xl font-bold tracking-[0.25em] border-stone-300 rounded-xl bg-stone-50/70 focus:bg-white focus:border-rose-500 focus:ring-rose-500 shadow-inner"
                   />
                   {code.length > 0 && (
                     <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[11px] font-mono font-bold text-stone-400">
-                      {code.length}/7
+                      {code.length}/5
                     </span>
                   )}
                 </div>
@@ -93,7 +95,7 @@ export const LandingJoinScreen: React.FC<LandingJoinScreenProps> = ({
               <Button
                 type="submit"
                 variant="default"
-                disabled={code.length !== 7}
+                disabled={code.length !== 5}
                 className="w-full h-11 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-xs flex items-center justify-center gap-2 transition-all disabled:opacity-40"
               >
                 <span>加入派對</span>

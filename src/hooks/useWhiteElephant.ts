@@ -42,7 +42,18 @@ export function useWhiteElephant() {
         if (activeId) {
           const loaded = await storage.getGame(activeId)
           if (loaded) {
-            setGame(loaded)
+            if (
+              loaded.phase === 'SETUP' &&
+              loaded.participants.length === 0 &&
+              !/^\d{5}$/.test(loaded.id)
+            ) {
+              const migrated = { ...loaded, id: generate5DigitRoomCode() }
+              setGame(migrated)
+              await storage.saveGame(migrated)
+              await storage.setActiveGameId(migrated.id)
+            } else {
+              setGame(loaded)
+            }
             setIsLoading(false)
             return
           }
@@ -86,17 +97,12 @@ export function useWhiteElephant() {
     return [...(currentState.historyStack || []).slice(-15), serialized]
   }
 
-  function generate7CharacterRoomCode(): string {
-    const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
-    let result = ''
-    for (let i = 0; i < 7; i++) {
-      result += chars.charAt(Math.floor(Math.random() * chars.length))
-    }
-    return result
+  function generate5DigitRoomCode(): string {
+    return String(Math.floor(Math.random() * 100000)).padStart(5, '0')
   }
 
   function createInitialGameState(): GameState {
-    const id = generate7CharacterRoomCode()
+    const id = generate5DigitRoomCode()
     return {
       id,
       createdAt: Date.now(),
