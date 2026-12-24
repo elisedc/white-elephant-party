@@ -430,7 +430,7 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
   // VIEW 2: ACTIVE GAME COMPANION (After joining)
   // -------------------------------------------------------------
   return (
-    <div className="min-h-screen bg-[#faf7f2] flex flex-col justify-between relative overflow-x-clip">
+    <div className="h-[100dvh] bg-[#faf7f2] flex flex-col relative overflow-hidden">
 
       {/* FULL SCREEN TURN TAKEOVER ALERT WHEN IT'S MY TURN */}
       {isMyTurn && !acknowledgedTurn && (
@@ -484,7 +484,7 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
       )}
 
       {/* Mobile Top Header */}
-      <header className="sticky top-0 z-20 w-full bg-white/95 backdrop-blur-md border-b border-stone-200 px-3.5 py-2 flex items-center justify-between">
+      <header className="shrink-0 z-20 w-full bg-white/95 backdrop-blur-md border-b border-stone-200 px-3.5 py-2 flex items-center justify-between">
         <div className="flex items-center gap-2">
           {onBackToLanding && (
             <button
@@ -525,7 +525,7 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
 
       {/* Main Body Content */}
       <main
-        className="flex-1 p-4 space-y-3 max-w-md w-full mx-auto pb-20"
+        className="flex-1 min-h-0 overflow-y-auto p-4 space-y-3 max-w-md w-full mx-auto"
         style={{ overflowAnchor: 'none' }}
       >
         {/* WAITING FOR SYNC */}
@@ -840,14 +840,15 @@ export const PlayerMobileView: React.FC<PlayerMobileViewProps> = ({
         )}
       </main>
 
-      {/* Floating Bottom Interaction Bar (Emoji Reactions) */}
-      <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2.5 max-w-md mx-auto">
+      {/* Bottom Interaction Bar (Emoji Reactions) */}
+      <footer className="shrink-0 z-30 w-full bg-white/95 backdrop-blur-md border-t border-stone-200/90 px-3 py-2.5 max-w-md mx-auto">
         {/* Quick Emoji Reaction Buttons */}
         <div className="flex items-center justify-around gap-2">
           {QUICK_EMOJIS.map((emoji, idx) => (
             <button
               key={emoji}
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => handleSendEmoji(emoji, idx)}
               className="h-11 flex-1 rounded-2xl bg-stone-100/90 hover:bg-stone-200/90 active:scale-90 text-2xl flex items-center justify-center transition-transform shadow-2xs"
               title={`發送 ${emoji}`}
